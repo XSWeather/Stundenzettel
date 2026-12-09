@@ -1,0 +1,15 @@
+target/
+build/
+dist/
+out/
+.idea/workspace.xml
+.idea/shelf/
+*.iml
+.DS_Store
+Thumbs.db
+lib/
+*.class
+*.log
+*.db
+*.db-wal
+*.db-shm
