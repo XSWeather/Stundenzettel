@@ -9,6 +9,8 @@ Arbeitszeiterfassung für Windows, Ubuntu und macOS.
 - „Angemeldet bleiben“ mit IP-Bindung, Anmeldeverlauf mit Gerät und IP, Sitzungen beenden
 - Cloudflare Turnstile („Ich bin kein Roboter“) bei der Registrierung, Selbstregistrierung abschaltbar
 - Befehlspalette (Strg+Umschalt+P), gruppiertes Menü mit Kompaktmodus
+- Speicherung in SQLite (JDBC), jeder Datensatz AES-256-GCM-verschlüsselt, automatischer Umzug aus den Dateien
+- 174 JUnit-Tests für Pausen, Überstunden, Salden, Feiertage, Stempeluhr, Budgets und Speicherung (`mvn test` oder `./test.sh`)
 - Verschlüsselte Ablage (AES-256-GCM), Passwort-Hashing mit PBKDF2
 - Änderungsprotokoll mit Hash-Kette, Monatsabschluss mit Sperre
 - Signierte Monatsberichte per E-Mail (SMTP) oder Webhook an das Sekretariat
