@@ -105,7 +105,8 @@ public final class Repository {
             try {
                 security = new SecuritySettings(Boolean.parseBoolean(y[1]), Integer.parseInt(y[2]),
                         Boolean.parseBoolean(y[3]), Boolean.parseBoolean(y[4]), Boolean.parseBoolean(y[5]), y[6], y[7],
-                        Integer.parseInt(y[8]));
+                        Integer.parseInt(y[8]),
+                        y.length > 9 ? Integer.parseInt(y[9]) : SecuritySettings.DEFAULT_AUTO_LOCK);
             } catch (RuntimeException e) {
                 throw new StorageException("error.storage.corrupt", ORG, e);
             }
@@ -125,7 +126,8 @@ public final class Repository {
         var s = org.security();
         line(out, "Y", Boolean.toString(s.selfRegistration()), Integer.toString(s.rememberDays()),
                 Boolean.toString(s.bindToIp()), Boolean.toString(s.publicIpLookup()), Boolean.toString(s.captchaEnabled()),
-                s.captchaSiteKey(), s.captchaSecret(), Integer.toString(s.historyDays()));
+                s.captchaSiteKey(), s.captchaSecret(), Integer.toString(s.historyDays()),
+                Integer.toString(s.autoLockMinutes()));
         vault.write(ORG, out.toString());
     }
 

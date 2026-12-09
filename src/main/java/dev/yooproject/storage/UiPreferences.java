@@ -51,6 +51,24 @@ public final class UiPreferences {
         set("lastEmail", email);
     }
 
+    /** E-mail addresses that signed in on this computer, most recent first (at most four). */
+    public java.util.List<String> recentEmails() {
+        var value = properties.getProperty("recentEmails", "");
+        return value.isBlank() ? java.util.List.of()
+                : java.util.Arrays.stream(value.split(",")).map(String::strip).filter(s -> !s.isEmpty()).limit(4).toList();
+    }
+
+    public void rememberRecent(String email) {
+        var next = new java.util.ArrayList<String>();
+        next.add(email);
+        recentEmails().stream().filter(e -> !e.equalsIgnoreCase(email)).limit(3).forEach(next::add);
+        set("recentEmails", String.join(",", next));
+    }
+
+    public void forgetRecent(String email) {
+        set("recentEmails", String.join(",", recentEmails().stream().filter(e -> !e.equalsIgnoreCase(email)).toList()));
+    }
+
     public boolean rememberMe() {
         return !"false".equals(properties.getProperty("rememberMe"));
     }

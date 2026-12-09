@@ -93,6 +93,7 @@ final class SettingsDialog extends FluentDialog {
     private final JTextField captchaSiteKey = new JTextField(26);
     private final JPasswordField captchaSecret = new JPasswordField(26);
     private final JSpinner historyDays = Spinners.liveCommit(new JSpinner(new SpinnerNumberModel(180, 7, 3650, 1)), 5);
+    private final JSpinner autoLock = Spinners.liveCommit(new JSpinner(new SpinnerNumberModel(15, 0, 240, 1)), 4);
     private final JLabel captchaResult = new JLabel(" ");
     private final ProgressRing captchaRing = new ProgressRing(18);
     private dev.yooproject.security.Turnstile.Challenge captchaTest;
@@ -175,6 +176,7 @@ final class SettingsDialog extends FluentDialog {
     private JComponent security(dev.yooproject.model.SecuritySettings sec) {
         rememberDays.setValue(sec.rememberDays());
         historyDays.setValue(sec.historyDays());
+        autoLock.setValue(sec.autoLockMinutes());
         captchaSiteKey.setText(sec.captchaSiteKey());
         captchaSecret.setText(sec.captchaSecret());
         var testKeys = new FluentButton(I18n.t("security.testKeys"), FluentButton.Kind.SUBTLE);
@@ -205,6 +207,8 @@ final class SettingsDialog extends FluentDialog {
                 .row(I18n.t("security.publicIp"), publicIp)
                 .note(I18n.t("security.publicIpHint"))
                 .row(I18n.t("security.history"), historyDays, new JLabel(I18n.t("security.days")))
+                .row(I18n.t("security.autoLock"), autoLock, new JLabel(I18n.t("security.minutes")))
+                .note(I18n.t("security.autoLockHint"))
                 .section(I18n.t("security.captcha"))
                 .note(I18n.t("security.captchaIntro"))
                 .row(I18n.t("security.captchaOn"), captchaEnabled)
@@ -220,7 +224,7 @@ final class SettingsDialog extends FluentDialog {
         return new dev.yooproject.model.SecuritySettings(selfRegistration.isSelected(),
                 ((Number) rememberDays.getValue()).intValue(), bindToIp.isSelected(), publicIp.isSelected(),
                 captchaEnabled.isSelected(), captchaSiteKey.getText(), new String(captchaSecret.getPassword()),
-                ((Number) historyDays.getValue()).intValue());
+                ((Number) historyDays.getValue()).intValue(), ((Number) autoLock.getValue()).intValue());
     }
 
     private void testCaptcha() {
@@ -423,7 +427,7 @@ final class SettingsDialog extends FluentDialog {
                 error.setText(Dialogs.error(ex));
             }
         });
-        var version = new JLabel(I18n.t("app.name") + " 2.2");
+        var version = new JLabel(I18n.t("app.name") + " 2.3");
         var storageLabel = new JLabel(I18n.t(session.context().storageKind().equals("sqlite")
                 ? "settings.storage.sqlite" : "settings.storage.files"));
         storageLabel.setFont(Theme.BODY);

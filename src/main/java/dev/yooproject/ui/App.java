@@ -200,6 +200,8 @@ public final class App implements MainWindow.Controller {
         showLogin(new Rectangle(bounds.x + (bounds.width - 1040) / 2, bounds.y + (bounds.height - 740) / 2, 1040, 740));
         if (notice != null) {
             login.showLogin(notice, email);
+        } else {
+            login.showSignedOut(email);
         }
     }
 

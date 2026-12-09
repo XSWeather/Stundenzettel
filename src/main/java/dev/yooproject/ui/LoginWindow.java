@@ -98,6 +98,12 @@ final class LoginWindow extends JFrame {
                 .requestFocusInWindow());
     }
 
+    /** After signing out: a short confirmation instead of a warning. */
+    void showSignedOut(String email) {
+        showLogin(null, email);
+        login.info(I18n.t("logout.done"));
+    }
+
     void showRegister() {
         host.show(register, 1);
     }
@@ -292,6 +298,10 @@ final class LoginWindow extends JFrame {
             error.setText(message);
             shake();
         }
+
+        protected void shakeOnly() {
+            shake();
+        }
     }
 
     private final class LoginForm extends AuthForm {
@@ -299,6 +309,10 @@ final class LoginWindow extends JFrame {
         private final PasswordInput password = new PasswordInput();
         private final JCheckBox remember = new JCheckBox();
         private final JLabel notice = new JLabel();
+        private final JLabel caps = new JLabel(" ");
+        private final JPanel recent = Theme.panel(null);
+        private final javax.swing.Timer countdown = new javax.swing.Timer(1000, e -> countdownTick());
+        private long lockedSeconds;
 
         LoginForm() {
             super(I18n.t("auth.login"));
@@ -329,19 +343,121 @@ final class LoginWindow extends JFrame {
             notice.setVisible(false);
             password.field().addActionListener(e -> submit());
             email.addActionListener(e -> password.field().requestFocusInWindow());
+            caps.setFont(Theme.CAPTION);
+            caps.setForeground(Theme.WARNING);
+            CapsLock.watch(password.field(), caps);
+            var forgot = new FluentButton(I18n.t("auth.forgot"), FluentButton.Kind.SUBTLE);
+            forgot.setForeground(Theme.ACCENT_TEXT);
+            forgot.addActionListener(e -> Dialogs.message(LoginWindow.this, Dialogs.Tone.INFO, I18n.t("auth.forgotTitle"),
+                    I18n.t("auth.forgotText")));
+            var passwordHead = Theme.panel(new BorderLayout());
+            passwordHead.add(caption(I18n.t("auth.password")), BorderLayout.WEST);
+            passwordHead.add(forgot, BorderLayout.EAST);
+            fillRecent();
             add(stack(title(I18n.t("auth.loginTitle")), Box.createVerticalStrut(6), muted(I18n.t("auth.loginLead")),
-                    Box.createVerticalStrut(14), notice, Box.createVerticalStrut(12),
+                    Box.createVerticalStrut(12), notice, recent, Box.createVerticalStrut(10),
                     caption(I18n.t("auth.email")), Box.createVerticalStrut(6), email,
-                    Box.createVerticalStrut(16), caption(I18n.t("auth.password")), Box.createVerticalStrut(6), password,
-                    Box.createVerticalStrut(12), remember,
-                    Box.createVerticalStrut(8), error, Box.createVerticalStrut(18), actions(link)), BorderLayout.NORTH);
+                    Box.createVerticalStrut(12), passwordHead, Box.createVerticalStrut(4), password, caps,
+                    Box.createVerticalStrut(6), remember,
+                    Box.createVerticalStrut(6), error, Box.createVerticalStrut(16), actions(link)), BorderLayout.NORTH);
+        }
+
+        /** "Continue as …" chips for people who signed in on this computer before. */
+        private void fillRecent() {
+            recent.removeAll();
+            recent.setLayout(new BoxLayout(recent, BoxLayout.Y_AXIS));
+            var chips = Theme.panel(null);
+            chips.setLayout(new BoxLayout(chips, BoxLayout.X_AXIS));
+            chips.setAlignmentX(LEFT_ALIGNMENT);
+            var known = context.preferences().recentEmails().stream()
+                    .map(mail -> context.auth().users().stream().filter(u -> u.email().equalsIgnoreCase(mail) && u.active())
+                            .findFirst().orElse(null))
+                    .filter(java.util.Objects::nonNull).toList();
+            if (known.size() >= 1 && !(known.size() == 1 && known.get(0).email().equalsIgnoreCase(email.getText()))) {
+                var label = caption(I18n.t("auth.recent"));
+                label.setAlignmentX(LEFT_ALIGNMENT);
+                recent.add(Box.createVerticalStrut(8));
+                recent.add(label);
+                recent.add(Box.createVerticalStrut(6));
+                recent.add(chips);
+                recent.add(Box.createVerticalStrut(4));
+                for (var user : known.subList(0, Math.min(3, known.size()))) {
+                    var first = user.displayName().split("\\s+")[0];
+                    var chip = new FluentButton(first, Avatar.of(user.initials(), user.id(), 18), FluentButton.Kind.STANDARD);
+                    chip.setToolTipText(user.displayName() + " · " + user.email() + "  —  " + I18n.t("auth.recentRemove"));
+                    chip.addActionListener(e -> {
+                        email.setText(user.email());
+                        error.setText(" ");
+                        password.field().requestFocusInWindow();
+                    });
+                    chip.addMouseListener(new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mousePressed(java.awt.event.MouseEvent e) {
+                            if (e.isPopupTrigger()) {
+                                menu(e);
+                            }
+                        }
+
+                        @Override
+                        public void mouseReleased(java.awt.event.MouseEvent e) {
+                            if (e.isPopupTrigger()) {
+                                menu(e);
+                            }
+                        }
+
+                        private void menu(java.awt.event.MouseEvent e) {
+                            var popup = new javax.swing.JPopupMenu();
+                            var remove = new javax.swing.JMenuItem(I18n.t("auth.recentRemove"));
+                            remove.addActionListener(a -> {
+                                context.preferences().forgetRecent(user.email());
+                                fillRecent();
+                                revalidate();
+                                repaint();
+                            });
+                            popup.add(remove);
+                            popup.show(chip, e.getX(), e.getY());
+                        }
+                    });
+                    chips.add(chip);
+                    chips.add(Box.createHorizontalStrut(6));
+                }
+            }
+            recent.setVisible(recent.getComponentCount() > 0);
+            recent.setMaximumSize(new Dimension(Integer.MAX_VALUE, recent.getPreferredSize().height));
+        }
+
+        private void startCountdown(long seconds) {
+            lockedSeconds = seconds;
+            submit.setEnabled(false);
+            countdownTick();
+            countdown.start();
+        }
+
+        private void countdownTick() {
+            if (lockedSeconds <= 0) {
+                countdown.stop();
+                submit.setEnabled(true);
+                error.setText(" ");
+                return;
+            }
+            error.setText(I18n.t("auth.lockedCountdown",
+                    dev.yooproject.model.Durations.clock(java.time.Duration.ofSeconds(lockedSeconds))));
+            lockedSeconds--;
+        }
+
+        void info(String text) {
+            notice(text);
+            notice.setForeground(Theme.POSITIVE);
+            notice.setIcon(new Glyph(Glyph.Kind.CHECK, 14, Theme.POSITIVE));
         }
 
         void notice(String text) {
             boolean show = text != null && !text.isBlank();
-            notice.setText(show ? "<html><div style='width:310px'>" + Text.html(text) + "</div></html>" : "");
+            notice.setText(show ? "<html><div style='width:270px'>" + Text.html(text) + "</div></html>" : "");
             notice.setVisible(show);
             notice.setMaximumSize(new Dimension(Integer.MAX_VALUE, notice.getPreferredSize().height));
+            notice.setForeground(Theme.WARNING);
+            notice.setIcon(new Glyph(Glyph.Kind.INFO, 14, Theme.WARNING));
             revalidate();
         }
 
@@ -354,6 +470,9 @@ final class LoginWindow extends JFrame {
 
         @Override
         protected void submit() {
+            if (lockedSeconds > 0) {
+                return;
+            }
             var address = email.getText();
             var secret = password.password();
             if (address.isBlank() || secret.length == 0) {
@@ -390,6 +509,7 @@ final class LoginWindow extends JFrame {
                     try {
                         var user = get();
                         context.preferences().lastEmail(user.email());
+                        context.preferences().rememberRecent(user.email());
                         password.clear();
                         if (user.mustChangePassword()) {
                             forcedChange(user, keep, lookup);
@@ -400,7 +520,13 @@ final class LoginWindow extends JFrame {
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
                         password.clear();
-                        fail(message(e.getCause()));
+                        if (e.getCause() instanceof AuthException auth && auth.getMessage().equals("error.login.locked")) {
+                            shakeOnly();
+                            startCountdown(((Number) auth.arguments()[0]).longValue());
+                        } else {
+                            fail(message(e.getCause()));
+                        }
+                        password.field().requestFocusInWindow();
                     }
                 }
             }.execute();

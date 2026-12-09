@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP="Stundenzettel"
-VERSION="2.2.0"
+VERSION="2.3.0"
 VENDOR="YooProject"
 MAIN="dev.yooproject.Main"
 MODULES="java.base,java.desktop,java.logging,java.net.http,java.sql,jdk.httpserver,jdk.crypto.ec,jdk.localedata"

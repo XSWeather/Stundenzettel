@@ -92,6 +92,9 @@ final class MainWindow extends JFrame {
     private boolean saveErrorShown;
     private boolean budgetLoading;
     private boolean ending;
+    private LockScreen lockScreen;
+    private boolean locked;
+    private long lastInputMillis = System.currentTimeMillis();
 
     MainWindow(Session session, Controller controller) {
         super(I18n.t("app.name"));
@@ -125,6 +128,7 @@ final class MainWindow extends JFrame {
         rail.add(new NavigationRail.Item("sessions", Glyph.Kind.HISTORY, I18n.t("nav.sessions"), false,
                 mod() + (team != null ? "6" : "3")));
         rail.add(new NavigationRail.Item("settings", Glyph.Kind.SETTINGS, I18n.t("nav.settings"), true, mod() + ","));
+        rail.add(new NavigationRail.Item("lock", Glyph.Kind.LOCK, I18n.t("lock.action"), true, mod() + "L"));
         rail.add(new NavigationRail.Item("logout", Glyph.Kind.LOGOUT, I18n.t("nav.logout"), true));
         rail.select("timesheet");
         rail.setCompact(context.preferences().compactSidebar());
@@ -138,7 +142,7 @@ final class MainWindow extends JFrame {
         host.show(timesheet, 0);
 
         session.clock().addListener(clockEvents);
-        idle = new IdleMonitor(session.clock()::markActivity);
+        idle = new IdleMonitor(this::userActivity);
         tray = TrayBridge.install(this, session);
         bindShortcuts();
 
@@ -276,6 +280,7 @@ final class MainWindow extends JFrame {
                 show(audit);
             }
             case "settings" -> openSettings("general");
+            case "lock" -> lock();
             case "logout" -> requestLogout();
             default -> {
             }
@@ -284,7 +289,7 @@ final class MainWindow extends JFrame {
 
     /** Opens a section by id as if chosen in the menu. */
     void go(String id) {
-        if (id.equals("settings") || id.equals("logout")) {
+        if (id.equals("settings") || id.equals("logout") || id.equals("lock")) {
             navigate(id);
             return;
         }
@@ -382,6 +387,7 @@ final class MainWindow extends JFrame {
             tray.update();
             updateClockBadge();
             clockPill.repaint();
+            checkAutoLock();
             var sessionsService = session.context().sessions();
             sessionsService.touch();
             if (!ending && !sessionsService.currentValid()) {
@@ -391,6 +397,72 @@ final class MainWindow extends JFrame {
         } catch (RuntimeException e) {
             Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), e);
         }
+    }
+
+    // ---------------------------------------------------------------- lock
+
+    private void userActivity() {
+        lastInputMillis = System.currentTimeMillis();
+        if (!locked) {
+            session.clock().markActivity();
+        }
+    }
+
+    private void checkAutoLock() {
+        int minutes = session.context().org().security().autoLockMinutes();
+        if (locked || minutes <= 0 || ending) {
+            return;
+        }
+        if (System.currentTimeMillis() - lastInputMillis < minutes * 60_000L) {
+            return;
+        }
+        for (var window : getOwnedWindows()) {
+            if (window.isShowing() && window instanceof java.awt.Dialog dialog && dialog.isModal()) {
+                return;
+            }
+        }
+        lock();
+    }
+
+    /** Hides everything behind the password; the clock keeps running. */
+    void lock() {
+        if (locked || ending) {
+            return;
+        }
+        flushAll();
+        javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+        locked = true;
+        lockScreen = new LockScreen(session, this::unlock, () -> {
+            ending = true;
+            controller.logout();
+        });
+        setContentPane(lockScreen);
+        getRootPane().revalidate();
+        repaint();
+        lockScreen.start();
+    }
+
+    private void unlock() {
+        if (!locked) {
+            return;
+        }
+        lockScreen.stop();
+        lockScreen = null;
+        locked = false;
+        lastInputMillis = System.currentTimeMillis();
+        setContentPane(root);
+        getRootPane().revalidate();
+        repaint();
+        session.clock().markActivity();
+        if (host.current() instanceof Page page) {
+            page.activated();
+            page.focusDefault();
+        }
+        toaster.show(Dialogs.Tone.SUCCESS, I18n.t("lock.welcomeBack"), I18n.t("lock.welcomeText", session.user().displayName()));
+    }
+
+    boolean isLocked() {
+        return locked;
     }
 
     private void updateClockBadge() {
@@ -502,6 +574,7 @@ final class MainWindow extends JFrame {
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_K, SHORTCUT), this::toggleClock);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_P, SHORTCUT | InputEvent.SHIFT_DOWN_MASK), this::openPalette);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_B, SHORTCUT), this::toggleSidebar);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_L, SHORTCUT), this::lock);
         var order = new ArrayList<String>(List.of("timesheet", "projects"));
         if (team != null) {
             order.addAll(List.of("team", "structure", "audit"));
@@ -527,7 +600,9 @@ final class MainWindow extends JFrame {
         getRootPane().getActionMap().put(name, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                action.run();
+                if (!locked) {
+                    action.run();
+                }
             }
         });
     }
@@ -589,12 +664,18 @@ final class MainWindow extends JFrame {
         list.add(new CommandPalette.Command(I18n.t(rail.isCompact() ? "nav.expand" : "nav.collapse"), app, Glyph.Kind.SIDEBAR,
                 mod() + "B", this::toggleSidebar));
         list.add(new CommandPalette.Command(I18n.t("shortcuts.title"), app, Glyph.Kind.COMMAND, "F1", this::showShortcuts));
+        list.add(new CommandPalette.Command(I18n.t("lock.action"), app, Glyph.Kind.LOCK, mod() + "L", this::lock));
+        list.add(new CommandPalette.Command(I18n.t("nav.switchUser"), app, Glyph.Kind.USER, "", this::requestLogout));
         list.add(new CommandPalette.Command(I18n.t("nav.logout"), app, Glyph.Kind.LOGOUT, "", this::requestLogout));
         list.add(new CommandPalette.Command(I18n.t("palette.exit"), app, Glyph.Kind.ERROR, "", this::requestExit));
         new CommandPalette(this, list).openAndRun();
     }
 
     void toggleClock() {
+        if (locked) {
+            toFront();
+            return;
+        }
         var clock = session.clock();
         try {
             switch (clock.status()) {
@@ -631,17 +712,35 @@ final class MainWindow extends JFrame {
         Dialogs.message(this, Dialogs.Tone.INFO, I18n.t("shortcuts.title"), text);
     }
 
-    private void requestLogout() {
+    void requestLogout() {
         var current = host.current();
         for (var id : List.of("timesheet", "projects", "team", "structure", "audit", "sessions")) {
             if (pageFor(id) == current || (id.equals("timesheet") && current == viewing && viewing != null)) {
                 rail.select(id);
             }
         }
-        if (Dialogs.confirm(this, I18n.t("nav.logout"), I18n.t("logout.confirm"), I18n.t("nav.logout"), false)) {
-            ending = true;
-            controller.logout();
+        var clock = session.clock();
+        if (clock.status() != TimeClock.Status.OFF) {
+            var running = Durations.clock(clock.runningNet());
+            int choice = Dialogs.choose(this, Dialogs.Tone.WARNING, I18n.t("nav.logout"),
+                    I18n.t("logout.running", running), I18n.t("logout.stopAndLeave"), I18n.t("logout.keepRunning"),
+                    I18n.t("common.cancel"));
+            if (choice < 0 || choice == 2) {
+                return;
+            }
+            if (choice == 0) {
+                try {
+                    clock.clockOut();
+                } catch (IllegalArgumentException | IllegalStateException e) {
+                    Dialogs.message(this, Dialogs.Tone.ERROR, I18n.t("error.action.title"), Dialogs.error(e));
+                    return;
+                }
+            }
+        } else if (!Dialogs.confirm(this, I18n.t("nav.logout"), I18n.t("logout.confirm"), I18n.t("nav.logout"), false)) {
+            return;
         }
+        ending = true;
+        controller.logout();
     }
 
     void requestExit() {
@@ -1019,6 +1118,8 @@ final class MainWindow extends JFrame {
             menu.add(item(I18n.t("palette.title"), Glyph.Kind.COMMAND, MainWindow.this::openPalette));
             menu.add(item(I18n.t("shortcuts.title"), Glyph.Kind.INFO, MainWindow.this::showShortcuts));
             menu.addSeparator();
+            menu.add(item(I18n.t("lock.action") + "   " + mod() + "L", Glyph.Kind.LOCK, MainWindow.this::lock));
+            menu.add(item(I18n.t("nav.switchUser"), Glyph.Kind.USER, MainWindow.this::requestLogout));
             menu.add(item(I18n.t("nav.logout"), Glyph.Kind.LOGOUT, MainWindow.this::requestLogout));
             menu.show(this, 8, -menu.getPreferredSize().height - 4);
         }

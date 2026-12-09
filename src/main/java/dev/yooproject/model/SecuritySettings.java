@@ -11,9 +11,13 @@ package dev.yooproject.model;
  * @param captchaSiteKey     Turnstile site key (public)
  * @param captchaSecret      Turnstile secret key (kept in the encrypted organisation file)
  * @param historyDays        how long the session history is kept
+ * @param autoLockMinutes    lock the window after this many minutes without keyboard or mouse; 0 = never
  */
 public record SecuritySettings(boolean selfRegistration, int rememberDays, boolean bindToIp, boolean publicIpLookup,
-                               boolean captchaEnabled, String captchaSiteKey, String captchaSecret, int historyDays) {
+                               boolean captchaEnabled, String captchaSiteKey, String captchaSecret, int historyDays,
+                               int autoLockMinutes) {
+
+    public static final int DEFAULT_AUTO_LOCK = 15;
 
     public static final int MAX_REMEMBER_DAYS = 365;
 
@@ -32,10 +36,19 @@ public record SecuritySettings(boolean selfRegistration, int rememberDays, boole
         if (captchaEnabled && (captchaSiteKey.isEmpty() || captchaSecret.isEmpty())) {
             throw new IllegalArgumentException("error.security.captchaMissing");
         }
+        if (autoLockMinutes < 0 || autoLockMinutes > 240) {
+            throw new IllegalArgumentException("error.security.autoLock");
+        }
+    }
+
+    public SecuritySettings(boolean selfRegistration, int rememberDays, boolean bindToIp, boolean publicIpLookup,
+                            boolean captchaEnabled, String captchaSiteKey, String captchaSecret, int historyDays) {
+        this(selfRegistration, rememberDays, bindToIp, publicIpLookup, captchaEnabled, captchaSiteKey, captchaSecret,
+                historyDays, DEFAULT_AUTO_LOCK);
     }
 
     public static SecuritySettings defaults() {
-        return new SecuritySettings(true, 30, true, false, false, "", "", 180);
+        return new SecuritySettings(true, 30, true, false, false, "", "", 180, DEFAULT_AUTO_LOCK);
     }
 
     public boolean rememberEnabled() {
