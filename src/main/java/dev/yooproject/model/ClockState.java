@@ -10,8 +10,8 @@ public record ClockState(LocalDateTime start, LocalDateTime pausedSince, Duratio
     public ClockState {
         Objects.requireNonNull(start, "start");
         paused = paused == null ? Duration.ZERO : paused;
-        project = project == null ? "" : project.strip();
-        activity = activity == null ? "" : activity.strip();
+        project = Text.plain(project, TimeEntry.MAX_PROJECT);
+        activity = Text.plain(activity, TimeEntry.MAX_ACTIVITY);
     }
 
     public static ClockState startingAt(LocalDateTime start, String project, String activity) {

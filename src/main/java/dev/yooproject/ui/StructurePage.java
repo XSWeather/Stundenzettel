@@ -62,7 +62,7 @@ final class StructurePage extends Page {
     private final FluentButton removeGroupButton = new FluentButton(I18n.t("common.delete"), FluentButton.Kind.DANGER);
     private final FluentButton newProjectButton = new FluentButton(I18n.t("structure.newProject"),
             new Glyph(Glyph.Kind.PLUS, 14), FluentButton.Kind.PRIMARY);
-    private final FluentButton editProjectButton = new FluentButton(I18n.t("structure.rename"), FluentButton.Kind.STANDARD);
+    private final FluentButton editProjectButton = new FluentButton(I18n.t("project.edit"), FluentButton.Kind.STANDARD);
     private final FluentButton removeProjectButton = new FluentButton(I18n.t("common.delete"), FluentButton.Kind.DANGER);
     private final JLabel groupTitle = new JLabel();
     private final JLabel groupPath = new JLabel();
@@ -215,7 +215,7 @@ final class StructurePage extends Page {
 
     private void rebuildProjects() {
         var entries = context.structure().sortedProjects().stream()
-                .map(p -> new Entry(p.id(), p.name()))
+                .map(p -> new Entry(p.id(), p.archived() ? p.name() + "  · " + I18n.t("project.archived") : p.name()))
                 .toList();
         projectList.setListData(entries.toArray(Entry[]::new));
         projectList.clearSelection();
@@ -308,7 +308,7 @@ final class StructurePage extends Page {
     private void renderProject(Structure structure) {
         var id = projectId;
         var project = structure.project(id).orElseThrow();
-        projectTitle.setText(project.name());
+        projectTitle.setText(project.name() + budgetSummary(project));
         everyone.setSelected(structure.assignments().contains(
                 new Structure.Assignment(id, Structure.Scope.EVERYONE, "")));
         var groups = structure.groups().stream()
@@ -321,6 +321,17 @@ final class StructurePage extends Page {
         projectUsers.fill(context.auth().users(), this::userLabel,
                 user -> structure.assignments().contains(new Structure.Assignment(id, Structure.Scope.USER, user.id())),
                 (user, on) -> change(s -> s.withAssignment(new Structure.Assignment(id, Structure.Scope.USER, user.id()), on)));
+    }
+
+    private static String budgetSummary(Structure.Project p) {
+        var parts = new java.util.ArrayList<String>();
+        if (p.hasHourBudget()) {
+            parts.add(dev.yooproject.model.Durations.format(p.hourBudget()) + " h");
+        }
+        if (p.hasMoneyBudget()) {
+            parts.add(dev.yooproject.service.ProjectBudgets.money(p.budgetCents(), p.currency(), I18n.locale()));
+        }
+        return parts.isEmpty() ? "" : "  ·  " + I18n.t("project.budget") + ": " + String.join(" / ", parts);
     }
 
     private String userLabel(User user) {
@@ -377,8 +388,7 @@ final class StructurePage extends Page {
     }
 
     private void createProject() {
-        new NameDialog(this, I18n.t("structure.newProject"), "").open().ifPresent(name -> {
-            var project = new Structure.Project(Structure.newId(), name);
+        new ProjectDialog(this, context.structure(), null).open().ifPresent(project -> {
             groupId = null;
             projectId = project.id();
             change(s -> s.withProject(project));
@@ -391,8 +401,7 @@ final class StructurePage extends Page {
         if (project == null) {
             return;
         }
-        new NameDialog(this, I18n.t("structure.rename"), project.name()).open().ifPresent(name ->
-                change(s -> s.withProject(new Structure.Project(id, name))));
+        new ProjectDialog(this, context.structure(), project).open().ifPresent(next -> change(s -> s.withProject(next)));
     }
 
     private void removeProject() {

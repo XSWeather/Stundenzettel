@@ -4,7 +4,10 @@ import java.time.Instant;
 import java.util.Objects;
 
 public record User(String id, String email, String name, Role role, String passwordHash,
-                   boolean active, int failedLogins, Instant lockedUntil, Instant createdAt) {
+                   boolean active, int failedLogins, Instant lockedUntil, Instant createdAt,
+                   boolean mustChangePassword, Instant lastLogin) {
+
+    public static final int MAX_NAME = 80;
 
     public User {
         Objects.requireNonNull(id, "id");
@@ -12,7 +15,13 @@ public record User(String id, String email, String name, Role role, String passw
         Objects.requireNonNull(role, "role");
         Objects.requireNonNull(passwordHash, "passwordHash");
         Objects.requireNonNull(createdAt, "createdAt");
-        name = name == null ? "" : name.strip();
+        name = Text.plain(name, MAX_NAME);
+        failedLogins = Math.max(0, failedLogins);
+    }
+
+    public User(String id, String email, String name, Role role, String passwordHash,
+                boolean active, int failedLogins, Instant lockedUntil, Instant createdAt) {
+        this(id, email, name, role, passwordHash, active, failedLogins, lockedUntil, createdAt, false, null);
     }
 
     public boolean isAdmin() {
@@ -27,7 +36,7 @@ public record User(String id, String email, String name, Role role, String passw
         var parts = displayName().trim().split("[\\s@._-]+");
         var out = new StringBuilder(2);
         for (var part : parts) {
-            if (!part.isEmpty() && out.length() < 2) {
+            if (!part.isEmpty() && out.length() < 2 && Character.isLetterOrDigit(part.codePointAt(0))) {
                 out.appendCodePoint(Character.toUpperCase(part.codePointAt(0)));
             }
         }
@@ -35,22 +44,30 @@ public record User(String id, String email, String name, Role role, String passw
     }
 
     public User withPassword(String hash) {
-        return new User(id, email, name, role, hash, active, 0, null, createdAt);
+        return withPassword(hash, false);
+    }
+
+    public User withPassword(String hash, boolean mustChange) {
+        return new User(id, email, name, role, hash, active, 0, null, createdAt, mustChange, lastLogin);
     }
 
     public User withFailures(int failures, Instant until) {
-        return new User(id, email, name, role, passwordHash, active, failures, until, createdAt);
+        return new User(id, email, name, role, passwordHash, active, failures, until, createdAt, mustChangePassword, lastLogin);
     }
 
     public User withActive(boolean value) {
-        return new User(id, email, name, role, passwordHash, value, failedLogins, lockedUntil, createdAt);
+        return new User(id, email, name, role, passwordHash, value, failedLogins, lockedUntil, createdAt, mustChangePassword, lastLogin);
     }
 
     public User withRole(Role value) {
-        return new User(id, email, name, value, passwordHash, active, failedLogins, lockedUntil, createdAt);
+        return new User(id, email, name, value, passwordHash, active, failedLogins, lockedUntil, createdAt, mustChangePassword, lastLogin);
     }
 
     public User withName(String value) {
-        return new User(id, email, value, role, passwordHash, active, failedLogins, lockedUntil, createdAt);
+        return new User(id, email, value, role, passwordHash, active, failedLogins, lockedUntil, createdAt, mustChangePassword, lastLogin);
+    }
+
+    public User withLastLogin(Instant value) {
+        return new User(id, email, name, role, passwordHash, active, 0, null, createdAt, mustChangePassword, value);
     }
 }

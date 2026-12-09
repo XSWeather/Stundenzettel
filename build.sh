@@ -3,10 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP="Stundenzettel"
-VERSION="2.0.0"
+VERSION="2.1.0"
 VENDOR="YooProject"
 MAIN="dev.yooproject.Main"
-MODULES="java.base,java.desktop,java.logging,java.net.http,jdk.crypto.ec,jdk.localedata"
+MODULES="java.base,java.desktop,java.logging,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.localedata"
 JLINK="--strip-debug --no-header-files --no-man-pages --include-locales=de,en,ru,uk"
 
 fail() { echo "Fehler: $*" >&2; exit 1; }

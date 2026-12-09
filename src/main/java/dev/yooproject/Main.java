@@ -6,9 +6,11 @@ import dev.yooproject.security.Crypto;
 import dev.yooproject.security.MasterKey;
 import dev.yooproject.security.PasswordHasher;
 import dev.yooproject.service.AuthService;
+import dev.yooproject.service.SessionService;
 import dev.yooproject.storage.AppPaths;
 import dev.yooproject.storage.InstanceLock;
 import dev.yooproject.storage.Repository;
+import dev.yooproject.storage.SessionStore;
 import dev.yooproject.storage.StorageException;
 import dev.yooproject.storage.StructureStore;
 import dev.yooproject.storage.UiPreferences;
@@ -70,8 +72,13 @@ public final class Main {
                 org = OrgSettings.defaults(crypto.token(32));
                 repository.saveOrg(org);
             }
-            var context = new AppContext(directory, repository, structures, structure, auth, crypto, preferences, org,
-                    Clock.systemDefaultZone());
+            var orgRef = new AppContext.OrgRef(org);
+            var sessions = new SessionService(new SessionStore(vault), crypto, Clock.systemDefaultZone(),
+                    () -> orgRef.get().security());
+            sessions.startup();
+            auth.listener(sessions);
+            var context = new AppContext(directory, repository, structures, structure, auth, sessions, crypto, preferences,
+                    orgRef, Clock.systemDefaultZone());
             new App(context, lock.get()).start();
         } catch (StorageException e) {
             LOG.log(Level.SEVERE, "Storage unreadable", e);

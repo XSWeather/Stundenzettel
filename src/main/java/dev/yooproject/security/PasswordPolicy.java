@@ -3,6 +3,8 @@ package dev.yooproject.security;
 public final class PasswordPolicy {
 
     public static final int MIN_LENGTH = 10;
+    /** Upper bound so a huge input cannot keep PBKDF2 busy. */
+    public static final int MAX_LENGTH = 256;
 
     private PasswordPolicy() {
     }
@@ -10,6 +12,12 @@ public final class PasswordPolicy {
     public static String violation(char[] password) {
         if (password.length < MIN_LENGTH) {
             return "error.password.length";
+        }
+        if (password.length > MAX_LENGTH) {
+            return "error.password.tooLong";
+        }
+        if (isTrivial(password)) {
+            return "error.password.trivial";
         }
         boolean lower = false;
         boolean upper = false;
@@ -21,6 +29,24 @@ public final class PasswordPolicy {
         }
         return lower && upper && digit ? null : "error.password.mix";
     }
+
+    /** Rejects passwords made of one repeated character or a plain keyboard/number run such as "Abcdefgh12". */
+    static boolean isTrivial(char[] password) {
+        int distinct = (int) new String(password).toLowerCase(java.util.Locale.ROOT).chars().distinct().count();
+        if (distinct <= 3) {
+            return true;
+        }
+        var lower = new String(password).toLowerCase(java.util.Locale.ROOT);
+        for (var run : RUNS) {
+            if (lower.contains(run)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String[] RUNS = {"passwort", "password", "qwertz", "qwerty", "123456", "abcdef", "asdfgh",
+            "letmein", "welcome", "willkommen", "stundenzettel", "1q2w3e", "111111", "000000", "йцукен", "пароль"};
 
     public static int strength(char[] password) {
         if (password.length == 0) {

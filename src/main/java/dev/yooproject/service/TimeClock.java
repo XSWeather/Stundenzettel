@@ -39,6 +39,10 @@ public final class TimeClock {
 
         default void breakAdded(Duration added) {
         }
+
+        /** Time is now being booked on this project (clock-in or project switched while running). */
+        default void projectStarted(String project) {
+        }
     }
 
     private static final Duration LIMIT_WARNING = Duration.ofMinutes(15);
@@ -91,6 +95,8 @@ public final class TimeClock {
         lastActivity = now;
         awaitingIdleDecision = false;
         sheet.updateClock(ClockState.startingAt(now, project, activity), AuditAction.CLOCK_IN, now.toLocalDate(), HM.format(now));
+        sheet.clockState().map(ClockState::project).filter(p -> !p.isEmpty())
+                .ifPresent(p -> listeners.forEach(l -> l.projectStarted(p)));
     }
 
     public void pause() {
@@ -111,8 +117,12 @@ public final class TimeClock {
 
     public void describe(String project, String activity) {
         sheet.clockState().ifPresent(s -> {
-            if (!s.project().equals(project.strip()) || !s.activity().equals(activity.strip())) {
-                sheet.updateClock(s.describe(project, activity), null, null, null);
+            var next = s.describe(project, activity);
+            if (!s.project().equals(next.project()) || !s.activity().equals(next.activity())) {
+                sheet.updateClock(next, null, null, null);
+                if (!next.project().isEmpty() && !next.project().equalsIgnoreCase(s.project())) {
+                    listeners.forEach(l -> l.projectStarted(next.project()));
+                }
             }
         });
     }

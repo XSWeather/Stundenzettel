@@ -15,7 +15,7 @@ class HintField extends JTextField {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (!getText().isEmpty() || isFocusOwner()) {
+        if (!getText().isEmpty()) {
             return;
         }
         var g = Theme.smooth(graphics);

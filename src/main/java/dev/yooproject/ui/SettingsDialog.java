@@ -85,6 +85,18 @@ final class SettingsDialog extends FluentDialog {
     private final JLabel testResult = new JLabel(" ");
     private final ProgressRing testRing = new ProgressRing(18);
     private final JPanel emailPanel = Theme.panel(new BorderLayout());
+    private final ToggleSwitch selfRegistration;
+    private final JSpinner rememberDays = Spinners.liveCommit(new JSpinner(new SpinnerNumberModel(30, 0, 365, 1)), 4);
+    private final ToggleSwitch bindToIp;
+    private final ToggleSwitch publicIp;
+    private final ToggleSwitch captchaEnabled;
+    private final JTextField captchaSiteKey = new JTextField(26);
+    private final JPasswordField captchaSecret = new JPasswordField(26);
+    private final JSpinner historyDays = Spinners.liveCommit(new JSpinner(new SpinnerNumberModel(180, 7, 3650, 1)), 5);
+    private final JLabel captchaResult = new JLabel(" ");
+    private final ProgressRing captchaRing = new ProgressRing(18);
+    private dev.yooproject.security.Turnstile.Challenge captchaTest;
+    private NavigationRail nav;
     private final JPanel webhookPanel = Theme.panel(new BorderLayout());
 
     private Outcome outcome;
@@ -100,21 +112,27 @@ final class SettingsDialog extends FluentDialog {
         var org = context.org();
         autoBreak = new ToggleSwitch(org.autoBreak());
         autoStop = new ToggleSwitch(org.autoStop());
+        var sec = org.security();
+        selfRegistration = new ToggleSwitch(sec.selfRegistration());
+        bindToIp = new ToggleSwitch(sec.bindToIp());
+        publicIp = new ToggleSwitch(sec.publicIpLookup());
+        captchaEnabled = new ToggleSwitch(sec.captchaEnabled());
 
-        var nav = new NavigationRail(item -> cards.show(content, item.id()));
+        nav = new NavigationRail(item -> cards.show(content, item.id()));
         addSection(nav, "general", Glyph.Kind.SETTINGS, I18n.t("settings.general"), general());
         addSection(nav, "account", Glyph.Kind.USER, I18n.t("settings.account"), account());
         if (admin) {
             addSection(nav, "org", Glyph.Kind.TEAM, I18n.t("settings.org"), organization(org));
             addSection(nav, "delivery", Glyph.Kind.SEND, I18n.t("settings.delivery"), delivery(org.delivery()));
+            addSection(nav, "security", Glyph.Kind.SHIELD, I18n.t("settings.security"), security(sec));
         }
         addSection(nav, "about", Glyph.Kind.INFO, I18n.t("settings.about"), about());
         nav.select("general");
-        nav.setPreferredSize(new Dimension(200, 380));
+        nav.setPreferredSize(new Dimension(200, 420));
 
         var body = Theme.panel(new BorderLayout(20, 0));
         body.add(nav, BorderLayout.WEST);
-        content.setPreferredSize(new Dimension(560, 440));
+        content.setPreferredSize(new Dimension(600, 480));
         body.add(content, BorderLayout.CENTER);
 
         error.setFont(Theme.CAPTION);
@@ -135,8 +153,123 @@ final class SettingsDialog extends FluentDialog {
     }
 
     Outcome open() {
+        return open("general");
+    }
+
+    Outcome open(String section) {
+        nav.select(section);
+        cards.show(content, section);
         showDialog();
         return outcome == null ? new Outcome(false) : outcome;
+    }
+
+    @Override
+    public void dispose() {
+        if (captchaTest != null) {
+            captchaTest.close();
+            captchaTest = null;
+        }
+        super.dispose();
+    }
+
+    private JComponent security(dev.yooproject.model.SecuritySettings sec) {
+        rememberDays.setValue(sec.rememberDays());
+        historyDays.setValue(sec.historyDays());
+        captchaSiteKey.setText(sec.captchaSiteKey());
+        captchaSecret.setText(sec.captchaSecret());
+        var testKeys = new FluentButton(I18n.t("security.testKeys"), FluentButton.Kind.SUBTLE);
+        testKeys.addActionListener(e -> {
+            captchaSiteKey.setText("1x00000000000000000000AA");
+            captchaSecret.setText("1x0000000000000000000000000000000AA");
+        });
+        var test = new FluentButton(I18n.t("security.captchaTest"), new Glyph(Glyph.Kind.SHIELD, 14), FluentButton.Kind.STANDARD);
+        test.addActionListener(e -> testCaptcha());
+        var dashboard = new FluentButton(I18n.t("security.dashboard"), FluentButton.Kind.SUBTLE);
+        dashboard.addActionListener(e -> Browser.open(java.net.URI.create("https://dash.cloudflare.com/?to=/:account/turnstile")));
+        captchaResult.setFont(Theme.CAPTION);
+        var testLine = Theme.panel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        testLine.add(test);
+        testLine.add(Box.createHorizontalStrut(10));
+        testLine.add(captchaRing);
+        testLine.add(Box.createHorizontalStrut(6));
+        testLine.add(captchaResult);
+        return new Form()
+                .section(I18n.t("security.registration"))
+                .row(I18n.t("security.selfRegistration"), selfRegistration)
+                .note(I18n.t("security.selfRegistrationHint"))
+                .section(I18n.t("security.sessions"))
+                .row(I18n.t("security.rememberDays"), rememberDays, new JLabel(I18n.t("security.days")))
+                .note(I18n.t("security.rememberHint"))
+                .row(I18n.t("security.bindIp"), bindToIp)
+                .note(I18n.t("security.bindIpHint"))
+                .row(I18n.t("security.publicIp"), publicIp)
+                .note(I18n.t("security.publicIpHint"))
+                .row(I18n.t("security.history"), historyDays, new JLabel(I18n.t("security.days")))
+                .section(I18n.t("security.captcha"))
+                .note(I18n.t("security.captchaIntro"))
+                .row(I18n.t("security.captchaOn"), captchaEnabled)
+                .row(I18n.t("security.siteKey"), captchaSiteKey)
+                .row(I18n.t("security.secret"), captchaSecret)
+                .row("", testKeys, dashboard)
+                .full(testLine)
+                .note(I18n.t("security.captchaHint"))
+                .fill();
+    }
+
+    private dev.yooproject.model.SecuritySettings securityFromFields() {
+        return new dev.yooproject.model.SecuritySettings(selfRegistration.isSelected(),
+                ((Number) rememberDays.getValue()).intValue(), bindToIp.isSelected(), publicIp.isSelected(),
+                captchaEnabled.isSelected(), captchaSiteKey.getText(), new String(captchaSecret.getPassword()),
+                ((Number) historyDays.getValue()).intValue());
+    }
+
+    private void testCaptcha() {
+        if (captchaTest != null) {
+            captchaTest.close();
+        }
+        var key = captchaSiteKey.getText().strip();
+        var secretKey = new String(captchaSecret.getPassword()).strip();
+        if (key.isEmpty() || secretKey.isEmpty()) {
+            showCaptcha(false, I18n.t("error.security.captchaMissing"));
+            return;
+        }
+        try {
+            var texts = new dev.yooproject.security.Turnstile.Texts(I18n.language().locale().getLanguage(),
+                    I18n.t("captcha.pageTitle"), I18n.t("captcha.pageLead"), I18n.t("captcha.pageOk"),
+                    I18n.t("captcha.pageFail"), I18n.t("captcha.pageExpired"));
+            var running = dev.yooproject.security.Turnstile.start(key, secretKey, "register", texts, context.clock());
+            captchaTest = running;
+            captchaRing.spin(true);
+            showCaptcha(true, I18n.t("captcha.waiting"));
+            captchaResult.setForeground(Theme.TEXT_SECONDARY);
+            running.result().whenComplete((pass, err) -> javax.swing.SwingUtilities.invokeLater(() -> {
+                if (running != captchaTest) {
+                    return;
+                }
+                captchaRing.spin(false);
+                if (pass != null) {
+                    showCaptcha(true, I18n.t("security.captchaOk"));
+                } else if (!(err instanceof java.util.concurrent.CancellationException)) {
+                    var cause = err instanceof java.util.concurrent.CompletionException c && c.getCause() != null ? c.getCause() : err;
+                    var codes = cause instanceof dev.yooproject.security.Turnstile.VerificationException v && !v.codes().isEmpty()
+                            ? " (" + String.join(", ", v.codes()) + ")" : "";
+                    showCaptcha(false, I18n.t(cause.getMessage()) + codes);
+                }
+            }));
+            if (!Browser.open(running.page())) {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(running.page().toString()), null);
+                showCaptcha(true, I18n.t("captcha.copied"));
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            captchaRing.spin(false);
+            showCaptcha(false, Dialogs.error(e));
+        }
+    }
+
+    private void showCaptcha(boolean ok, String text) {
+        captchaResult.setForeground(ok ? Theme.POSITIVE : Theme.NEGATIVE);
+        captchaResult.setText(Theme.fit(text, captchaResult.getFontMetrics(captchaResult.getFont()), 330));
+        captchaResult.setToolTipText(text);
     }
 
     private void addSection(NavigationRail nav, String id, Glyph.Kind glyph, String label, JComponent section) {
@@ -146,6 +279,7 @@ final class SettingsDialog extends FluentDialog {
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         section.setBorder(new EmptyBorder(4, 4, 4, 12));
         content.add(scroll, id);
     }
@@ -289,7 +423,7 @@ final class SettingsDialog extends FluentDialog {
                 error.setText(Dialogs.error(ex));
             }
         });
-        var version = new JLabel(I18n.t("app.name") + " 2.0");
+        var version = new JLabel(I18n.t("app.name") + " 2.1");
         version.setFont(Theme.SUBTITLE);
         return new Form()
                 .full(version)
@@ -324,7 +458,7 @@ final class SettingsDialog extends FluentDialog {
         }
         return new OrgSettings(company.getText(), ((Number) idle.getValue()).intValue(), autoBreak.isSelected(),
                 autoStop.isSelected(), Duration.ofMinutes(Math.round(((Number) limit.getValue()).doubleValue() * 60)),
-                deliveryFromFields());
+                deliveryFromFields(), securityFromFields());
     }
 
     private void testDelivery(FluentButton button) {
@@ -438,6 +572,9 @@ final class SettingsDialog extends FluentDialog {
             if (admin && !org.equals(context.org())) {
                 context.updateOrg(org);
             }
+        } catch (AuthException e) {
+            error.setText(I18n.t(e.getMessage(), e.arguments()));
+            return;
         } catch (IOException e) {
             error.setText(Dialogs.error(e));
             return;

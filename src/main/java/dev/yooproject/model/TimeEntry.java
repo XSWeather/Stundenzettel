@@ -7,12 +7,15 @@ import java.util.Objects;
 
 public record TimeEntry(LocalTime start, LocalTime end, Duration pause, String project, String activity, EntrySource source) {
 
+    public static final int MAX_PROJECT = 120;
+    public static final int MAX_ACTIVITY = 500;
+
     public TimeEntry {
         start = Objects.requireNonNull(start, "start").truncatedTo(ChronoUnit.MINUTES);
         end = Objects.requireNonNull(end, "end").truncatedTo(ChronoUnit.MINUTES);
         pause = pause == null ? Duration.ZERO : pause;
-        project = project == null ? "" : project.strip();
-        activity = activity == null ? "" : activity.strip();
+        project = Text.plain(project, MAX_PROJECT);
+        activity = Text.plain(activity, MAX_ACTIVITY);
         source = source == null ? EntrySource.MANUAL : source;
 
         if (start.equals(end)) {

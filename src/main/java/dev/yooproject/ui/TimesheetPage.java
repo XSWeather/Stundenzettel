@@ -460,7 +460,7 @@ final class TimesheetPage extends Page {
         return Path.of(dialog.getDirectory(), dialog.getFile());
     }
 
-    private void submitMonth() {
+    void submitMonth() {
         commit();
         var month = shownMonth;
         var totals = sheet.summarize(month.atDay(1), month.atEndOfMonth());

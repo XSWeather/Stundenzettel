@@ -18,7 +18,7 @@ public record WorkDay(LocalDate date, DayType type, List<TimeEntry> entries, Str
         Objects.requireNonNull(date, "date");
         type = type == null ? DayType.WORK : type;
         entries = entries == null || entries.isEmpty() ? List.of() : entries.stream().sorted(CHRONOLOGICAL).toList();
-        note = note == null ? "" : note.strip();
+        note = Text.multiline(note, 4000);
     }
 
     public static WorkDay empty(LocalDate date) {

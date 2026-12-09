@@ -2,10 +2,10 @@ $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
 $App = 'Stundenzettel'
-$Version = '2.0.0'
+$Version = '2.1.0'
 $Vendor = 'YooProject'
 $Main = 'dev.yooproject.Main'
-$Modules = 'java.base,java.desktop,java.logging,java.net.http,jdk.crypto.ec,jdk.localedata'
+$Modules = 'java.base,java.desktop,java.logging,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.localedata'
 $Jlink = '--strip-debug --no-header-files --no-man-pages --include-locales=de,en,ru,uk'
 $UpgradeUuid = '6f1c8a42-3d5e-4b7a-9c21-5e8d0f4a7b13'
 

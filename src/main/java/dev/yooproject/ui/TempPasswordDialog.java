@@ -16,7 +16,7 @@ final class TempPasswordDialog extends FluentDialog {
 
     TempPasswordDialog(Component parent, User user, String password) {
         super(parent, I18n.t("team.tempTitle"));
-        var text = new JLabel("<html><div style='width:360px'>" + I18n.t("team.tempText", user.displayName()) + "</div></html>");
+        var text = new JLabel("<html><div style='width:360px'>" + dev.yooproject.model.Text.html(I18n.t("team.tempText", user.displayName())) + "</div></html>");
         text.setForeground(Theme.TEXT_SECONDARY);
         var field = new JTextField(password);
         field.setEditable(false);

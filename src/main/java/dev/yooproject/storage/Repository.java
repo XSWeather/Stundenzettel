@@ -12,6 +12,7 @@ import dev.yooproject.model.MonthStatus;
 import dev.yooproject.model.OrgSettings;
 import dev.yooproject.model.Preferences;
 import dev.yooproject.model.Role;
+import dev.yooproject.model.SecuritySettings;
 import dev.yooproject.model.TimeEntry;
 import dev.yooproject.model.User;
 import dev.yooproject.model.WorkDay;
@@ -55,7 +56,9 @@ public final class Repository {
             if ("U".equals(fields.getFirst())) {
                 users.add(new User(fields.get(1), fields.get(2), fields.get(3), Role.valueOf(fields.get(4)), fields.get(5),
                         Boolean.parseBoolean(fields.get(6)), Integer.parseInt(fields.get(7)), instant(fields.get(8)),
-                        Instant.ofEpochMilli(Long.parseLong(fields.get(9)))));
+                        Instant.ofEpochMilli(Long.parseLong(fields.get(9))),
+                        fields.size() > 10 && Boolean.parseBoolean(fields.get(10)),
+                        fields.size() > 11 ? instant(fields.get(11)) : null));
             }
         });
         return users;
@@ -66,7 +69,8 @@ public final class Repository {
         for (var u : users) {
             line(out, "U", u.id(), u.email(), u.name(), u.role().name(), u.passwordHash(), Boolean.toString(u.active()),
                     Integer.toString(u.failedLogins()), u.lockedUntil() == null ? "" : Long.toString(u.lockedUntil().toEpochMilli()),
-                    Long.toString(u.createdAt().toEpochMilli()));
+                    Long.toString(u.createdAt().toEpochMilli()), Boolean.toString(u.mustChangePassword()),
+                    u.lastLogin() == null ? "" : Long.toString(u.lastLogin().toEpochMilli()));
         }
         vault.write(USERS, out.toString());
     }
@@ -82,17 +86,33 @@ public final class Repository {
                 org[0] = fields.toArray(String[]::new);
             } else if ("X".equals(fields.getFirst())) {
                 org[1] = fields.toArray(String[]::new);
+            } else if ("Y".equals(fields.getFirst())) {
+                org[2] = fields.toArray(String[]::new);
             }
         });
         if (org[0] == null || org[1] == null) {
             throw new StorageException("error.storage.corrupt", ORG, null);
         }
         var x = org[1];
+        if (x.length < 12 || org[0].length < 6) {
+            throw new StorageException("error.storage.corrupt", ORG, null);
+        }
         var delivery = new DeliverySettings(DeliverySettings.Mode.valueOf(x[1]), x[2], Integer.parseInt(x[3]),
                 DeliverySettings.Security.valueOf(x[4]), x[5], x[6], x[7], x[8], x[9], x[10], x[11]);
+        var security = SecuritySettings.defaults();
+        var y = org[2];
+        if (y != null) {
+            try {
+                security = new SecuritySettings(Boolean.parseBoolean(y[1]), Integer.parseInt(y[2]),
+                        Boolean.parseBoolean(y[3]), Boolean.parseBoolean(y[4]), Boolean.parseBoolean(y[5]), y[6], y[7],
+                        Integer.parseInt(y[8]));
+            } catch (RuntimeException e) {
+                throw new StorageException("error.storage.corrupt", ORG, e);
+            }
+        }
         var o = org[0];
         return Optional.of(new OrgSettings(o[1], Integer.parseInt(o[2]), Boolean.parseBoolean(o[3]),
-                Boolean.parseBoolean(o[4]), Duration.ofMinutes(Long.parseLong(o[5])), delivery));
+                Boolean.parseBoolean(o[4]), Duration.ofMinutes(Long.parseLong(o[5])), delivery, security));
     }
 
     public void saveOrg(OrgSettings org) throws IOException {
@@ -102,6 +122,10 @@ public final class Repository {
         var d = org.delivery();
         line(out, "X", d.mode().name(), d.smtpHost(), Integer.toString(d.smtpPort()), d.security().name(), d.smtpUser(),
                 d.smtpPassword(), d.sender(), d.recipients(), d.webhookUrl(), d.apiKey(), d.signingSecret());
+        var s = org.security();
+        line(out, "Y", Boolean.toString(s.selfRegistration()), Integer.toString(s.rememberDays()),
+                Boolean.toString(s.bindToIp()), Boolean.toString(s.publicIpLookup()), Boolean.toString(s.captchaEnabled()),
+                s.captchaSiteKey(), s.captchaSecret(), Integer.toString(s.historyDays()));
         vault.write(ORG, out.toString());
     }
 

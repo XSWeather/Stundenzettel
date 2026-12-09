@@ -7,6 +7,7 @@ import dev.yooproject.model.MonthStatus;
 import dev.yooproject.model.Role;
 import dev.yooproject.model.User;
 import dev.yooproject.service.AuthException;
+import dev.yooproject.service.AuthService;
 import dev.yooproject.service.Timesheet;
 import dev.yooproject.storage.StorageException;
 
@@ -55,6 +56,7 @@ final class TeamPage extends Page {
     private final Timesheet ownSheet;
     private final Toaster toaster;
     private final Consumer<User> onOpen;
+    private final Consumer<User> onSessions;
     private final Model model = new Model();
     private final JTable table = new JTable(model);
     private final JLabel subtitle = new JLabel(" ");
@@ -64,14 +66,17 @@ final class TeamPage extends Page {
     private final FluentButton reset = new FluentButton(I18n.t("team.resetPassword"), FluentButton.Kind.STANDARD);
     private final FluentButton toggle = new FluentButton(I18n.t("team.deactivate"), FluentButton.Kind.STANDARD);
     private final FluentButton role = new FluentButton(I18n.t("team.makeAdmin"), FluentButton.Kind.STANDARD);
+    private final FluentButton sessions = new FluentButton(I18n.t("team.sessions"), new Glyph(Glyph.Kind.HISTORY, 14), FluentButton.Kind.STANDARD);
 
-    TeamPage(AppContext context, User admin, Timesheet ownSheet, Toaster toaster, Consumer<User> onOpen) {
+    TeamPage(AppContext context, User admin, Timesheet ownSheet, Toaster toaster, Consumer<User> onOpen,
+             Consumer<User> onSessions) {
         super(new BorderLayout(0, 16));
         this.context = context;
         this.admin = admin;
         this.ownSheet = ownSheet;
         this.toaster = toaster;
         this.onOpen = onOpen;
+        this.onSessions = onSessions;
 
         var title = new JLabel(I18n.t("team.title"));
         title.setFont(Theme.TITLE);
@@ -91,6 +96,10 @@ final class TeamPage extends Page {
         right.add(refresh);
         right.add(Box.createHorizontalStrut(8));
         right.add(verify);
+        var add = new FluentButton(I18n.t("team.add"), new Glyph(Glyph.Kind.PLUS, 14), FluentButton.Kind.PRIMARY);
+        add.addActionListener(e -> addEmployee());
+        right.add(Box.createHorizontalStrut(8));
+        right.add(add);
 
         var header = Theme.panel(new BorderLayout());
         header.add(titles, BorderLayout.WEST);
@@ -129,8 +138,14 @@ final class TeamPage extends Page {
         reset.addActionListener(e -> resetPassword());
         toggle.addActionListener(e -> toggleActive());
         role.addActionListener(e -> toggleRole());
+        sessions.addActionListener(e -> {
+            var row = selected();
+            if (row != null) {
+                onSessions.accept(row.user());
+            }
+        });
         var actions = Box.createHorizontalBox();
-        for (var button : List.of(open, contract, reset, toggle, role)) {
+        for (var button : List.of(open, contract, reset, toggle, role, sessions)) {
             actions.add(button);
             actions.add(Box.createHorizontalStrut(8));
         }
@@ -199,8 +214,82 @@ final class TeamPage extends Page {
         reset.setEnabled(any && !self);
         toggle.setEnabled(any && !self);
         role.setEnabled(any && !self);
+        sessions.setEnabled(any);
         toggle.setText(any && !row.user().active() ? I18n.t("team.activate") : I18n.t("team.deactivate"));
         role.setText(any && row.user().isAdmin() ? I18n.t("team.removeAdmin") : I18n.t("team.makeAdmin"));
+    }
+
+    /** Creates an account with a one-time password that must be changed at the first sign-in. */
+    void addEmployee() {
+        new NewEmployeeDialog(this).open().ifPresent(draft -> {
+            try {
+                var temp = context.auth().createUser(draft.name(), draft.email(), draft.role());
+                var user = context.auth().users().stream().filter(u -> u.email().equals(AuthService.normalize(draft.email())))
+                        .findFirst().orElseThrow();
+                reload();
+                new TempPasswordDialog(this, user, temp).showDialog();
+            } catch (AuthException e) {
+                Dialogs.message(this, Dialogs.Tone.ERROR, I18n.t("team.add"), I18n.t(e.getMessage(), e.arguments()));
+            } catch (IOException e) {
+                toaster.show(Dialogs.Tone.ERROR, I18n.t("error.save.title"), Dialogs.error(e));
+            }
+        });
+    }
+
+    private record Draft(String name, String email, Role role) {
+    }
+
+    private static final class NewEmployeeDialog extends FormDialog<Draft> {
+        private final javax.swing.JTextField name = new javax.swing.JTextField(24);
+        private final javax.swing.JTextField email = new javax.swing.JTextField(24);
+        private final javax.swing.JComboBox<Role> role = new javax.swing.JComboBox<>(Role.values());
+
+        NewEmployeeDialog(Component parent) {
+            super(parent, I18n.t("team.add"), I18n.t("team.create"));
+            role.setSelectedItem(Role.EMPLOYEE);
+            role.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
+                                                              boolean selected, boolean focus) {
+                    return super.getListCellRendererComponent(list, value instanceof Role r ? I18n.label(r) : value,
+                            index, selected, focus);
+                }
+            });
+            javax.swing.event.DocumentListener listener = new javax.swing.event.DocumentListener() {
+                @Override
+                public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                    revalidateInput();
+                }
+
+                @Override
+                public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    revalidateInput();
+                }
+
+                @Override
+                public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                    revalidateInput();
+                }
+            };
+            name.getDocument().addDocumentListener(listener);
+            email.getDocument().addDocumentListener(listener);
+            build(new Form()
+                    .note(I18n.t("team.addHint"))
+                    .row(I18n.t("auth.name"), name)
+                    .row(I18n.t("auth.email"), email)
+                    .row(I18n.t("settings.role"), role));
+        }
+
+        @Override
+        protected Draft collect() {
+            if (name.getText().isBlank()) {
+                throw new IllegalArgumentException("error.name.required");
+            }
+            if (!AuthService.isValidEmail(email.getText())) {
+                throw new IllegalArgumentException("error.email.invalid");
+            }
+            return new Draft(name.getText(), email.getText(), (Role) role.getSelectedItem());
+        }
     }
 
     private void openSelected() {
@@ -381,7 +470,7 @@ final class TeamPage extends Page {
         }
 
         private static String escape(String text) {
-            return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+            return dev.yooproject.model.Text.html(text);
         }
     }
 

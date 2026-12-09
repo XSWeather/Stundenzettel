@@ -66,7 +66,7 @@ public final class CsvExporter {
         return out.toString();
     }
 
-    private static void row(StringBuilder out, String... cells) {
+    public static void row(StringBuilder out, String... cells) {
         for (int i = 0; i < cells.length; i++) {
             if (i > 0) {
                 out.append(';');

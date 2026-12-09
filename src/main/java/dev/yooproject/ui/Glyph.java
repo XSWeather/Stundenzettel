@@ -16,7 +16,8 @@ record Glyph(Kind kind, int size, Color color) implements Icon {
 
     enum Kind {
         CALENDAR, TEAM, AUDIT, SETTINGS, LOGOUT, PLAY, PAUSE, STOP, CLOCK, CHECK, WARNING, INFO, ERROR, LOCK, PENCIL,
-        SEND, SHIELD, EYE, EYE_OFF, EXPORT, PRINT, PLUS, USER
+        SEND, SHIELD, EYE, EYE_OFF, EXPORT, PRINT, PLUS, USER, FOLDER, WALLET, HISTORY, SEARCH, DEVICE, GLOBE, KEY,
+        TREE, SIDEBAR, COMMAND, CHEVRON_RIGHT, TRASH, ARCHIVE, CHART
     }
 
     Glyph(Kind kind) {
@@ -152,6 +153,69 @@ record Glyph(Kind kind, int size, Color color) implements Icon {
             case USER -> {
                 g.draw(new Ellipse2D.Float(5, 2, 6, 6));
                 g.draw(new Arc2D.Float(2.5f, 9, 11, 9, 0, 180, Arc2D.OPEN));
+            }
+            case FOLDER -> g.draw(closed(1.8f, 4, 1.8f, 13, 14.2f, 13, 14.2f, 5.5f, 8, 5.5f, 6.5f, 3.5f, 2.5f, 3.5f));
+            case WALLET -> {
+                g.draw(new RoundRectangle2D.Float(1.8f, 4, 12.4f, 9.5f, 2.5f, 2.5f));
+                g.draw(path(3.5f, 4, 10.5f, 2, 11.5f, 4));
+                g.draw(new RoundRectangle2D.Float(9.5f, 7.2f, 4.7f, 3.2f, 1.5f, 1.5f));
+            }
+            case HISTORY -> {
+                g.draw(new Arc2D.Float(2, 2, 12, 12, 200, 300, Arc2D.OPEN));
+                g.draw(path(1.6f, 5, 2.6f, 7.6f, 5.2f, 6.6f));
+                g.draw(path(8, 5, 8, 8, 10.2f, 9.6f));
+            }
+            case SEARCH -> {
+                g.draw(new Ellipse2D.Float(2, 2, 8.5f, 8.5f));
+                g.draw(new Line2D.Float(9.3f, 9.3f, 14, 14));
+            }
+            case DEVICE -> {
+                g.draw(new RoundRectangle2D.Float(1.8f, 2.5f, 12.4f, 8.5f, 2, 2));
+                g.draw(new Line2D.Float(5.5f, 13.8f, 10.5f, 13.8f));
+                g.draw(new Line2D.Float(8, 11, 8, 13.8f));
+            }
+            case GLOBE -> {
+                g.draw(new Ellipse2D.Float(2, 2, 12, 12));
+                g.draw(new Ellipse2D.Float(5.2f, 2, 5.6f, 12));
+                g.draw(new Line2D.Float(2.3f, 8, 13.7f, 8));
+            }
+            case KEY -> {
+                g.draw(new Ellipse2D.Float(2, 5, 6, 6));
+                g.draw(path(8, 8, 14, 8, 14, 10.5f));
+                g.draw(new Line2D.Float(11.5f, 8, 11.5f, 10));
+            }
+            case TREE -> {
+                g.draw(new RoundRectangle2D.Float(5.5f, 1.8f, 5, 3.6f, 1.2f, 1.2f));
+                g.draw(new RoundRectangle2D.Float(1.5f, 10.6f, 5, 3.6f, 1.2f, 1.2f));
+                g.draw(new RoundRectangle2D.Float(9.5f, 10.6f, 5, 3.6f, 1.2f, 1.2f));
+                g.draw(path(8, 5.4f, 8, 8, 4, 8, 4, 10.6f));
+                g.draw(path(8, 8, 12, 8, 12, 10.6f));
+            }
+            case SIDEBAR -> {
+                g.draw(new RoundRectangle2D.Float(1.8f, 2.5f, 12.4f, 11, 2.5f, 2.5f));
+                g.draw(new Line2D.Float(6, 2.5f, 6, 13.5f));
+            }
+            case COMMAND -> {
+                g.draw(new RoundRectangle2D.Float(1.8f, 2.5f, 12.4f, 11, 2.5f, 2.5f));
+                g.draw(path(4.5f, 6, 6.8f, 8, 4.5f, 10));
+                g.draw(new Line2D.Float(8, 10.5f, 11.5f, 10.5f));
+            }
+            case CHEVRON_RIGHT -> g.draw(path(6, 3.5f, 10.5f, 8, 6, 12.5f));
+            case TRASH -> {
+                g.draw(new Line2D.Float(2.5f, 4, 13.5f, 4));
+                g.draw(path(6, 4, 6, 2, 10, 2, 10, 4));
+                g.draw(path(3.8f, 4, 4.6f, 14, 11.4f, 14, 12.2f, 4));
+            }
+            case ARCHIVE -> {
+                g.draw(new RoundRectangle2D.Float(1.8f, 2.5f, 12.4f, 3.5f, 1.2f, 1.2f));
+                g.draw(path(2.8f, 6, 2.8f, 13.5f, 13.2f, 13.5f, 13.2f, 6));
+                g.draw(new Line2D.Float(6.2f, 8.8f, 9.8f, 8.8f));
+            }
+            case CHART -> {
+                g.draw(path(2, 2, 2, 14, 14, 14));
+                g.draw(new Line2D.Float(5.5f, 11, 5.5f, 8));
+                g.draw(new Line2D.Float(8.5f, 11, 8.5f, 5));
+                g.draw(new Line2D.Float(11.5f, 11, 11.5f, 7));
             }
         }
     }

@@ -51,6 +51,22 @@ public final class UiPreferences {
         set("lastEmail", email);
     }
 
+    public boolean rememberMe() {
+        return !"false".equals(properties.getProperty("rememberMe"));
+    }
+
+    public void rememberMe(boolean value) {
+        set("rememberMe", Boolean.toString(value));
+    }
+
+    public boolean compactSidebar() {
+        return "true".equals(properties.getProperty("compactSidebar"));
+    }
+
+    public void compactSidebar(boolean value) {
+        set("compactSidebar", Boolean.toString(value));
+    }
+
     private void set(String key, String value) {
         properties.setProperty(key, value);
         try {

@@ -2,12 +2,16 @@ package dev.yooproject.ui;
 
 import dev.yooproject.i18n.I18n;
 import dev.yooproject.i18n.Language;
+import dev.yooproject.model.SessionRecord;
+import dev.yooproject.model.Text;
 import dev.yooproject.model.User;
+import dev.yooproject.security.DeviceInfo;
 import dev.yooproject.security.PasswordHasher;
 import dev.yooproject.security.PasswordPolicy;
 import dev.yooproject.service.AuthException;
 
 import javax.swing.Box;
+import javax.swing.JCheckBox;
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -28,6 +32,7 @@ import java.awt.Image;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
@@ -38,8 +43,9 @@ final class LoginWindow extends JFrame {
     private final Runnable onLanguageChanged;
     private final PageHost host = new PageHost();
     private final Card card = new Card(new BorderLayout());
-    private final JPanel login;
+    private final LoginForm login;
     private final JPanel register;
+    private final RestorePanel restore = new RestorePanel();
     private Animator.Animation shake;
 
     LoginWindow(AppContext context, Consumer<User> onAuthenticated, Runnable onLanguageChanged, Runnable onExit) {
@@ -48,7 +54,7 @@ final class LoginWindow extends JFrame {
         this.onAuthenticated = onAuthenticated;
         this.onLanguageChanged = onLanguageChanged;
         this.login = new LoginForm();
-        this.register = new RegisterForm();
+        this.register = selfRegistrationAllowed() ? new RegisterForm() : new RegistrationClosed();
 
         setIconImages(Theme.appIcons());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -65,10 +71,43 @@ final class LoginWindow extends JFrame {
         root.add(brand(), BorderLayout.WEST);
         root.add(formArea(), BorderLayout.CENTER);
         setContentPane(root);
-        setMinimumSize(new Dimension(920, 620));
-        setSize(1040, 680);
+        setMinimumSize(new Dimension(920, 700));
+        setSize(1040, 740);
         setLocationRelativeTo(null);
         host.show(context.auth().hasUsers() ? login : register, 0);
+    }
+
+    private boolean selfRegistrationAllowed() {
+        return !context.auth().hasUsers() || context.org().security().selfRegistration();
+    }
+
+    /** Shows the "restoring your session" state while a remembered sign-in is checked. */
+    void showRestoring(Runnable onCancel) {
+        restore.onCancel = onCancel;
+        host.show(restore, 0);
+    }
+
+    /** Back to the sign-in form, optionally with a notice (e.g. why the remembered sign-in did not work). */
+    void showLogin(String notice, String email) {
+        login.notice(notice);
+        if (email != null && !email.isBlank()) {
+            login.email.setText(email);
+        }
+        host.show(context.auth().hasUsers() ? login : register, 0);
+        javax.swing.SwingUtilities.invokeLater(() -> (login.email.getText().isEmpty() ? login.email : login.password.field())
+                .requestFocusInWindow());
+    }
+
+    void showRegister() {
+        host.show(register, 1);
+    }
+
+    @Override
+    public void dispose() {
+        if (register instanceof RegisterForm form) {
+            form.captcha.ifPresent(CaptchaBox::stop);
+        }
+        super.dispose();
     }
 
     private JComponent brand() {
@@ -161,7 +200,7 @@ final class LoginWindow extends JFrame {
 
         card.setBorder(new EmptyBorder(32, 36, 30, 36));
         card.add(host, BorderLayout.CENTER);
-        card.setPreferredSize(new Dimension(420, 500));
+        card.setPreferredSize(new Dimension(440, 600));
         var center = Theme.panel(new GridBagLayout());
         center.add(card);
 
@@ -258,22 +297,52 @@ final class LoginWindow extends JFrame {
     private final class LoginForm extends AuthForm {
         private final HintField email = new HintField("name@firma.de", 24);
         private final PasswordInput password = new PasswordInput();
+        private final JCheckBox remember = new JCheckBox();
+        private final JLabel notice = new JLabel();
 
         LoginForm() {
             super(I18n.t("auth.login"));
             email.setText(context.preferences().lastEmail());
+            email.getAccessibleContext().setAccessibleName(I18n.t("auth.email"));
+            password.field().getAccessibleContext().setAccessibleName(I18n.t("auth.password"));
             var link = new FluentButton(I18n.t("auth.toRegister"), FluentButton.Kind.SUBTLE);
             link.setForeground(Theme.ACCENT_TEXT);
+            link.setVisible(selfRegistrationAllowed());
             link.addActionListener(e -> {
                 error.setText(" ");
                 host.show(register, 1);
             });
+            var rules = context.org().security();
+            remember.setOpaque(false);
+            remember.setFont(Theme.BODY);
+            remember.setText(rules.bindToIp() ? I18n.t("auth.rememberIp", rules.rememberDays())
+                    : I18n.t("auth.remember", rules.rememberDays()));
+            remember.setToolTipText(I18n.t("auth.rememberHint"));
+            remember.setSelected(context.preferences().rememberMe());
+            remember.setVisible(rules.rememberEnabled());
+            notice.setFont(Theme.CAPTION);
+            notice.setForeground(Theme.WARNING);
+            notice.setIcon(new Glyph(Glyph.Kind.INFO, 14, Theme.WARNING));
+            notice.setIconTextGap(8);
+            notice.setVerticalTextPosition(JLabel.TOP);
+            notice.setVerticalAlignment(JLabel.TOP);
+            notice.setVisible(false);
             password.field().addActionListener(e -> submit());
             email.addActionListener(e -> password.field().requestFocusInWindow());
             add(stack(title(I18n.t("auth.loginTitle")), Box.createVerticalStrut(6), muted(I18n.t("auth.loginLead")),
-                    Box.createVerticalStrut(26), caption(I18n.t("auth.email")), Box.createVerticalStrut(6), email,
+                    Box.createVerticalStrut(14), notice, Box.createVerticalStrut(12),
+                    caption(I18n.t("auth.email")), Box.createVerticalStrut(6), email,
                     Box.createVerticalStrut(16), caption(I18n.t("auth.password")), Box.createVerticalStrut(6), password,
-                    Box.createVerticalStrut(10), error, Box.createVerticalStrut(18), actions(link)), BorderLayout.NORTH);
+                    Box.createVerticalStrut(12), remember,
+                    Box.createVerticalStrut(8), error, Box.createVerticalStrut(18), actions(link)), BorderLayout.NORTH);
+        }
+
+        void notice(String text) {
+            boolean show = text != null && !text.isBlank();
+            notice.setText(show ? "<html><div style='width:310px'>" + Text.html(text) + "</div></html>" : "");
+            notice.setVisible(show);
+            notice.setMaximumSize(new Dimension(Integer.MAX_VALUE, notice.getPreferredSize().height));
+            revalidate();
         }
 
         @Override
@@ -288,16 +357,28 @@ final class LoginWindow extends JFrame {
             var address = email.getText();
             var secret = password.password();
             if (address.isBlank() || secret.length == 0) {
+                PasswordHasher.wipe(secret);
                 fail(I18n.t("error.login.missing"));
                 return;
             }
+            boolean keep = remember.isVisible() && remember.isSelected();
+            context.preferences().rememberMe(remember.isSelected());
+            boolean lookup = context.org().security().publicIpLookup();
             busy(true);
             error.setText(" ");
             new SwingWorker<User, Void>() {
                 @Override
                 protected User doInBackground() throws Exception {
+                    var device = DeviceInfo.detect(lookup);
                     try {
-                        return context.auth().login(address, secret);
+                        var user = context.auth().login(address, secret);
+                        if (!user.mustChangePassword()) {
+                            context.sessions().open(user, SessionRecord.Method.PASSWORD, keep, device);
+                        }
+                        return user;
+                    } catch (AuthException e) {
+                        context.sessions().failed(address, e, device);
+                        throw e;
                     } finally {
                         PasswordHasher.wipe(secret);
                     }
@@ -310,7 +391,11 @@ final class LoginWindow extends JFrame {
                         var user = get();
                         context.preferences().lastEmail(user.email());
                         password.clear();
-                        onAuthenticated.accept(user);
+                        if (user.mustChangePassword()) {
+                            forcedChange(user, keep, lookup);
+                        } else {
+                            onAuthenticated.accept(user);
+                        }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
@@ -320,6 +405,111 @@ final class LoginWindow extends JFrame {
                 }
             }.execute();
         }
+
+        private void forcedChange(User user, boolean keep, boolean lookup) {
+            var chosen = new NewPasswordDialog(LoginWindow.this, user).open();
+            if (chosen.isEmpty()) {
+                fail(I18n.t("forced.required"));
+                return;
+            }
+            var next = chosen.get();
+            busy(true);
+            new SwingWorker<User, Void>() {
+                @Override
+                protected User doInBackground() throws Exception {
+                    try {
+                        context.auth().completeForcedChange(user.id(), next);
+                        var fresh = context.auth().find(user.id()).orElseThrow();
+                        context.sessions().open(fresh, SessionRecord.Method.PASSWORD, keep, DeviceInfo.detect(lookup));
+                        return fresh;
+                    } finally {
+                        PasswordHasher.wipe(next);
+                    }
+                }
+
+                @Override
+                protected void done() {
+                    busy(false);
+                    try {
+                        onAuthenticated.accept(get());
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (ExecutionException e) {
+                        fail(message(e.getCause()));
+                    }
+                }
+            }.execute();
+        }
+    }
+
+    /** Shown instead of the registration form when the administrator has switched self-registration off. */
+    private final class RegistrationClosed extends AuthForm {
+        RegistrationClosed() {
+            super(I18n.t("auth.toLogin"));
+            add(stack(title(I18n.t("auth.registerTitle")), Box.createVerticalStrut(10),
+                    muted(I18n.t("auth.registerClosed")), Box.createVerticalStrut(24), submitOnly()), BorderLayout.NORTH);
+        }
+
+        private JComponent submitOnly() {
+            var row = Theme.panel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+            row.add(submit);
+            return row;
+        }
+
+        @Override
+        protected void submit() {
+            host.show(login, -1);
+        }
+    }
+
+    /** "Restoring your session…" with a way out. */
+    private final class RestorePanel extends JPanel {
+        private Runnable onCancel;
+        private final ProgressRing ring = new ProgressRing(28);
+
+        RestorePanel() {
+            super(new BorderLayout());
+            setOpaque(false);
+            var title = new JLabel(I18n.t("auth.restoring"));
+            title.setFont(Theme.TITLE);
+            var lead = new JLabel("<html><div style='width:330px'>" + Text.html(I18n.t("auth.restoringLead")) + "</div></html>");
+            lead.setFont(Theme.BODY);
+            lead.setForeground(Theme.TEXT_SECONDARY);
+            ring.setColor(Theme.ACCENT);
+            var other = new FluentButton(I18n.t("auth.otherAccount"), FluentButton.Kind.SUBTLE);
+            other.setForeground(Theme.ACCENT_TEXT);
+            other.addActionListener(e -> {
+                if (onCancel != null) {
+                    onCancel.run();
+                }
+            });
+            var panel = Theme.panel(null);
+            panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+            for (var c : new JComponent[]{ring, title, lead, other}) {
+                c.setAlignmentX(LEFT_ALIGNMENT);
+            }
+            panel.add(Box.createVerticalStrut(40));
+            panel.add(ring);
+            panel.add(Box.createVerticalStrut(20));
+            panel.add(title);
+            panel.add(Box.createVerticalStrut(8));
+            panel.add(lead);
+            panel.add(Box.createVerticalStrut(24));
+            panel.add(other);
+            add(panel, BorderLayout.NORTH);
+        }
+
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            ring.spin(true);
+        }
+
+        @Override
+        public void removeNotify() {
+            ring.spin(false);
+            super.removeNotify();
+        }
     }
 
     private final class RegisterForm extends AuthForm {
@@ -328,9 +518,14 @@ final class LoginWindow extends JFrame {
         private final PasswordInput password = new PasswordInput();
         private final PasswordInput repeat = new PasswordInput();
         private final StrengthBar strength = new StrengthBar();
+        private final java.util.Optional<CaptchaBox> captcha;
 
         RegisterForm() {
             super(I18n.t("auth.register"));
+            var rules = context.org().security();
+            captcha = context.auth().hasUsers() && rules.captchaActive()
+                    ? java.util.Optional.of(new CaptchaBox(() -> context.org().security(), context.clock(), () -> error.setText(" ")))
+                    : java.util.Optional.empty();
             var link = new FluentButton(I18n.t("auth.toLogin"), FluentButton.Kind.SUBTLE);
             link.setForeground(Theme.ACCENT_TEXT);
             link.setVisible(context.auth().hasUsers());
@@ -362,13 +557,18 @@ final class LoginWindow extends JFrame {
             });
             repeat.field().addActionListener(e -> submit());
             var lead = context.auth().hasUsers() ? I18n.t("auth.registerLead") : I18n.t("auth.firstUser");
-            add(stack(title(I18n.t("auth.registerTitle")), Box.createVerticalStrut(6), muted(lead),
-                    Box.createVerticalStrut(20), caption(I18n.t("auth.name")), Box.createVerticalStrut(6), name,
+            var parts = new java.util.ArrayList<Component>(List.of(title(I18n.t("auth.registerTitle")), Box.createVerticalStrut(6),
+                    muted(lead), Box.createVerticalStrut(18), caption(I18n.t("auth.name")), Box.createVerticalStrut(6), name,
                     Box.createVerticalStrut(12), caption(I18n.t("auth.email")), Box.createVerticalStrut(6), email,
                     Box.createVerticalStrut(12), caption(I18n.t("auth.password")), Box.createVerticalStrut(6), password,
                     Box.createVerticalStrut(6), strength,
-                    Box.createVerticalStrut(8), caption(I18n.t("auth.repeat")), Box.createVerticalStrut(6), repeat,
-                    Box.createVerticalStrut(8), error, Box.createVerticalStrut(14), actions(link)), BorderLayout.NORTH);
+                    Box.createVerticalStrut(8), caption(I18n.t("auth.repeat")), Box.createVerticalStrut(6), repeat));
+            captcha.ifPresent(box -> {
+                parts.add(Box.createVerticalStrut(14));
+                parts.add(box);
+            });
+            parts.addAll(List.of(Box.createVerticalStrut(8), error, Box.createVerticalStrut(12), actions(link)));
+            add(stack(parts.toArray(Component[]::new)), BorderLayout.NORTH);
         }
 
         @Override
@@ -380,6 +580,11 @@ final class LoginWindow extends JFrame {
 
         @Override
         protected void submit() {
+            if (captcha.isPresent() && !captcha.get().passed()) {
+                fail(I18n.t("error.captcha.required"));
+                captcha.get().requestFocusInWindow();
+                return;
+            }
             var first = password.password();
             var second = repeat.password();
             if (!Arrays.equals(first, second)) {
@@ -391,13 +596,19 @@ final class LoginWindow extends JFrame {
             PasswordHasher.wipe(second);
             var displayName = name.getText();
             var address = email.getText();
+            var pass = captcha.map(CaptchaBox::pass).orElse(null);
+            var rules = context.org().security();
+            boolean keep = context.preferences().rememberMe();
             busy(true);
             error.setText(" ");
             new SwingWorker<User, Void>() {
                 @Override
                 protected User doInBackground() throws Exception {
                     try {
-                        return context.auth().register(displayName, address, first);
+                        var user = context.auth().register(displayName, address, first, rules, pass);
+                        context.sessions().open(user, SessionRecord.Method.REGISTERED, keep,
+                                DeviceInfo.detect(rules.publicIpLookup()));
+                        return user;
                     } finally {
                         PasswordHasher.wipe(first);
                     }
@@ -415,6 +626,7 @@ final class LoginWindow extends JFrame {
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
+                        captcha.ifPresent(CaptchaBox::reset);
                         fail(message(e.getCause()));
                     }
                 }
