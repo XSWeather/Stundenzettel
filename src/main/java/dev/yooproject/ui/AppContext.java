@@ -47,6 +47,7 @@ public final class AppContext {
     private final StructureStore structures;
     private final AuthService auth;
     private final SessionService sessions;
+    private final dev.yooproject.storage.BlobStore storage;
     private final Crypto crypto;
     private final UiPreferences preferences;
     private final ReportService reports;
@@ -56,13 +57,14 @@ public final class AppContext {
 
     public AppContext(Path dataDirectory, Repository repository, StructureStore structures, Structure structure,
                       AuthService auth, SessionService sessions, Crypto crypto, UiPreferences preferences, OrgRef org,
-                      Clock clock) {
+                      Clock clock, dev.yooproject.storage.BlobStore storage) {
         this.dataDirectory = dataDirectory;
         this.repository = repository;
         this.structures = structures;
         this.structure = structure;
         this.auth = auth;
         this.sessions = sessions;
+        this.storage = storage;
         this.crypto = crypto;
         this.preferences = preferences;
         this.org = org;
@@ -80,6 +82,20 @@ public final class AppContext {
 
     AuthService auth() {
         return auth;
+    }
+
+    /** "sqlite" or "files". */
+    String storageKind() {
+        return storage.kind();
+    }
+
+    /** Flushes and closes the database; called last on exit. */
+    void closeStorage() {
+        try {
+            storage.close();
+        } catch (java.io.IOException e) {
+            LOG.log(Level.WARNING, "Storage not closed cleanly", e);
+        }
     }
 
     SessionService sessions() {

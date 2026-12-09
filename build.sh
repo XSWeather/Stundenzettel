@@ -3,10 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP="Stundenzettel"
-VERSION="2.1.0"
+VERSION="2.2.0"
 VENDOR="YooProject"
 MAIN="dev.yooproject.Main"
-MODULES="java.base,java.desktop,java.logging,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.localedata"
+MODULES="java.base,java.desktop,java.logging,java.net.http,java.sql,jdk.httpserver,jdk.crypto.ec,jdk.localedata"
 JLINK="--strip-debug --no-header-files --no-man-pages --include-locales=de,en,ru,uk"
 
 fail() { echo "Fehler: $*" >&2; exit 1; }
@@ -17,14 +17,17 @@ command -v jpackage >/dev/null || fail "jpackage nicht gefunden. Bitte ein volls
 major=$(javac -version 2>&1 | grep -Eo '[0-9]+' | head -1)
 [ "$major" -ge 22 ] || fail "JDK 22 oder neuer wird benötigt (gefunden: $major)."
 
+./deps.sh
 echo "› Kompilieren"
 rm -rf build dist
 mkdir -p build/classes build/input dist
 find src/main/java -name '*.java' > build/sources.txt
 javac --release 22 -encoding UTF-8 -Xlint:all -Xlint:-serial -d build/classes @build/sources.txt
 cp -R src/main/resources/. build/classes/
-jar --create --file "build/input/$APP.jar" --main-class "$MAIN" -C build/classes .
-cp "build/input/$APP.jar" "dist/$APP.jar"
+cp lib/sqlite-jdbc-*.jar build/input/
+printf 'Class-Path: %s\n' "$(cd build/input && ls sqlite-jdbc-*.jar)" > build/manifest.txt
+jar --create --file "build/input/$APP.jar" --main-class "$MAIN" --manifest build/manifest.txt -C build/classes .
+cp build/input/*.jar dist/
 
 common=(
   --name "$APP" --app-version "$VERSION" --vendor "$VENDOR"

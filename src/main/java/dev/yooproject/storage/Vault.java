@@ -5,46 +5,61 @@ import dev.yooproject.security.TamperedDataException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.logging.Logger;
 
-import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
-import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
-
+/**
+ * Encrypted records by name. Each record is sealed with AES-256-GCM; its name is part of the authenticated
+ * data, so a record cannot be moved under another name. Where the bytes live is up to the {@link BlobStore}
+ * (SQLite database or files).
+ */
 public final class Vault {
 
     private static final Logger LOG = Logger.getLogger(Vault.class.getName());
     private static final byte[] MAGIC = {'S', 'Z', 'V', 2};
 
-    private final Path directory;
+    private final BlobStore store;
     private final Crypto crypto;
 
-    public Vault(Path directory, Crypto crypto) {
-        this.directory = directory;
+    public Vault(BlobStore store, Crypto crypto) {
+        this.store = store;
         this.crypto = crypto;
     }
 
-    public Path directory() {
-        return directory;
+    /** File storage in {@code directory}, as in earlier versions. */
+    public Vault(Path directory, Crypto crypto) {
+        this(new FileBlobStore(directory), crypto);
+    }
+
+    public BlobStore store() {
+        return store;
     }
 
     public synchronized Optional<String> read(String name) throws StorageException {
-        var file = directory.resolve(name);
-        var backup = backupOf(file);
-        if (Files.notExists(file)) {
-            return Files.exists(backup) ? Optional.of(open(backup, name)) : Optional.empty();
+        Optional<byte[]> current;
+        try {
+            current = store.current(name);
+        } catch (IOException e) {
+            throw new StorageException("error.storage.read", store.describe(name), e);
+        }
+        if (current.isEmpty()) {
+            var backup = previous(name);
+            return backup.isPresent() ? Optional.of(open(backup.get(), name)) : Optional.empty();
         }
         try {
-            return Optional.of(open(file, name));
+            return Optional.of(open(current.get(), name));
         } catch (StorageException e) {
-            if (Files.exists(backup)) {
-                LOG.warning(() -> name + " is unreadable, falling back to backup");
-                var content = open(backup, name);
-                quarantine(file);
+            var backup = previous(name);
+            if (backup.isPresent()) {
+                LOG.warning(() -> name + " is unreadable, falling back to the previous version");
+                var content = open(backup.get(), name);
+                try {
+                    store.quarantine(name);
+                } catch (IOException q) {
+                    LOG.warning(() -> "Could not set " + name + " aside: " + q.getMessage());
+                }
                 return Optional.of(content);
             }
             throw e;
@@ -52,63 +67,42 @@ public final class Vault {
     }
 
     public synchronized void write(String name, String content) throws IOException {
-        var file = directory.resolve(name);
-        Files.createDirectories(file.getParent());
         var sealed = crypto.encrypt(content.getBytes(StandardCharsets.UTF_8), aad(name));
         var data = new byte[MAGIC.length + sealed.length];
         System.arraycopy(MAGIC, 0, data, 0, MAGIC.length);
         System.arraycopy(sealed, 0, data, MAGIC.length, sealed.length);
+        // Only an intact version is worth keeping as backup; a damaged one must not replace a good backup.
+        boolean keepPrevious = store.current(name).map(old -> isReadable(old, name)).orElse(false);
+        store.put(name, data, keepPrevious);
+    }
 
-        var temp = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
+    private Optional<byte[]> previous(String name) throws StorageException {
         try {
-            Files.write(temp, data);
-            if (Files.exists(file) && isReadable(file, name)) {
-                Files.copy(file, backupOf(file), REPLACE_EXISTING);
-            }
-            try {
-                Files.move(temp, file, REPLACE_EXISTING, ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, file, REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temp);
+            return store.previous(name);
+        } catch (IOException e) {
+            throw new StorageException("error.storage.read", store.describe(name), e);
         }
     }
 
-    private String open(Path file, String name) throws StorageException {
+    private String open(byte[] data, String name) throws StorageException {
         try {
-            var data = Files.readAllBytes(file);
             if (data.length < MAGIC.length || !Arrays.equals(Arrays.copyOf(data, MAGIC.length), MAGIC)) {
                 throw new TamperedDataException();
             }
             var plain = crypto.decrypt(Arrays.copyOfRange(data, MAGIC.length, data.length), aad(name));
             return new String(plain, StandardCharsets.UTF_8);
         } catch (TamperedDataException e) {
-            throw new StorageException("error.storage.tampered", file.toString(), e);
-        } catch (IOException e) {
-            throw new StorageException("error.storage.read", file.toString(), e);
+            throw new StorageException("error.storage.tampered", store.describe(name), e);
         }
     }
 
-    private boolean isReadable(Path file, String name) {
+    private boolean isReadable(byte[] data, String name) {
         try {
-            open(file, name);
+            open(data, name);
             return true;
         } catch (StorageException e) {
             return false;
         }
-    }
-
-    private static void quarantine(Path file) {
-        try {
-            Files.move(file, file.resolveSibling(file.getFileName() + ".tampered-" + System.currentTimeMillis()));
-        } catch (IOException e) {
-            LOG.warning(() -> "Could not move " + file + ": " + e.getMessage());
-        }
-    }
-
-    private static Path backupOf(Path file) {
-        return file.resolveSibling(file.getFileName() + ".bak");
     }
 
     private static byte[] aad(String name) {

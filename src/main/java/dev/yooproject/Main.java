@@ -11,6 +11,7 @@ import dev.yooproject.storage.AppPaths;
 import dev.yooproject.storage.InstanceLock;
 import dev.yooproject.storage.Repository;
 import dev.yooproject.storage.SessionStore;
+import dev.yooproject.storage.Storage;
 import dev.yooproject.storage.StorageException;
 import dev.yooproject.storage.StructureStore;
 import dev.yooproject.storage.UiPreferences;
@@ -62,7 +63,9 @@ public final class Main {
             }
             var random = new SecureRandom();
             var crypto = new Crypto(MasterKey.loadOrCreate(directory.resolve("key.bin"), random), random);
-            var vault = new Vault(directory, crypto);
+            var storage = Storage.open(directory, Clock.systemDefaultZone());
+            LOG.info(() -> "Storage: " + storage.kind());
+            var vault = new Vault(storage, crypto);
             var repository = new Repository(vault);
             var structures = new StructureStore(vault);
             var structure = structures.load();
@@ -78,7 +81,7 @@ public final class Main {
             sessions.startup();
             auth.listener(sessions);
             var context = new AppContext(directory, repository, structures, structure, auth, sessions, crypto, preferences,
-                    orgRef, Clock.systemDefaultZone());
+                    orgRef, Clock.systemDefaultZone(), storage);
             new App(context, lock.get()).start();
         } catch (StorageException e) {
             LOG.log(Level.SEVERE, "Storage unreadable", e);

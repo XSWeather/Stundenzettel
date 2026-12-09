@@ -234,6 +234,7 @@ public final class App implements MainWindow.Controller {
             if (login != null) {
                 login.dispose();
             }
+            context.closeStorage();
             lock.close();
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.WARNING, "Shutdown incomplete", e);
@@ -249,6 +250,7 @@ public final class App implements MainWindow.Controller {
             LOG.info("Saving on system shutdown");
             current.close();
             context.sessions().appClosed();
+            context.closeStorage();
         }
     }
 }

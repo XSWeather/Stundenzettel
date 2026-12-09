@@ -2,10 +2,10 @@ $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
 $App = 'Stundenzettel'
-$Version = '2.1.0'
+$Version = '2.2.0'
 $Vendor = 'YooProject'
 $Main = 'dev.yooproject.Main'
-$Modules = 'java.base,java.desktop,java.logging,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.localedata'
+$Modules = 'java.base,java.desktop,java.logging,java.net.http,java.sql,jdk.httpserver,jdk.crypto.ec,jdk.localedata'
 $Jlink = '--strip-debug --no-header-files --no-man-pages --include-locales=de,en,ru,uk'
 $UpgradeUuid = '6f1c8a42-3d5e-4b7a-9c21-5e8d0f4a7b13'
 
@@ -19,6 +19,8 @@ $javacVersion = (& javac -version 2>&1 | Out-String)
 $major = if ($javacVersion -match '(\d+)') { [int]$Matches[1] } else { 0 }
 if ($major -lt 22) { Fail "JDK 22 oder neuer wird benoetigt (gefunden: $javacVersion)." }
 
+& "$PSScriptRoot\deps.ps1"
+if (-not $?) { Fail 'Bibliotheken konnten nicht geladen werden.' }
 Write-Host '> Kompilieren' -ForegroundColor Cyan
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force build\classes, build\input, dist | Out-Null
@@ -27,8 +29,11 @@ Get-ChildItem -Recurse -Filter *.java src\main\java | ForEach-Object { $_.FullNa
 & javac --release 22 -encoding UTF-8 -Xlint:all -Xlint:-serial -d build\classes '@build\sources.txt'
 if ($LASTEXITCODE -ne 0) { Fail 'Kompilierung fehlgeschlagen.' }
 Copy-Item -Recurse -Force src\main\resources\* build\classes\
-& jar --create --file "build\input\$App.jar" --main-class $Main -C build\classes .
-Copy-Item "build\input\$App.jar" "dist\$App.jar"
+Copy-Item lib\sqlite-jdbc-*.jar build\input\
+$sqliteJar = (Get-ChildItem build\input\sqlite-jdbc-*.jar | Select-Object -First 1).Name
+Set-Content -Encoding ascii build\manifest.txt "Class-Path: $sqliteJar"
+& jar --create --file "build\input\$App.jar" --main-class $Main --manifest build\manifest.txt -C build\classes .
+Copy-Item build\input\*.jar dist\
 
 $common = @(
   '--name', $App, '--app-version', $Version, '--vendor', $Vendor,

@@ -423,7 +423,10 @@ final class SettingsDialog extends FluentDialog {
                 error.setText(Dialogs.error(ex));
             }
         });
-        var version = new JLabel(I18n.t("app.name") + " 2.1");
+        var version = new JLabel(I18n.t("app.name") + " 2.2");
+        var storageLabel = new JLabel(I18n.t(session.context().storageKind().equals("sqlite")
+                ? "settings.storage.sqlite" : "settings.storage.files"));
+        storageLabel.setFont(Theme.BODY);
         version.setFont(Theme.SUBTITLE);
         return new Form()
                 .full(version)
@@ -431,6 +434,7 @@ final class SettingsDialog extends FluentDialog {
                 .section(I18n.t("settings.data"))
                 .row(I18n.t("settings.folder"), path)
                 .row("", openFolder)
+                .row(I18n.t("settings.storage"), storageLabel)
                 .note(I18n.t("settings.securityText"))
                 .section(I18n.t("settings.licenses"))
                 .note(I18n.t("settings.licenseText"))

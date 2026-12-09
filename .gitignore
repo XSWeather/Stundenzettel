@@ -13,3 +13,4 @@ lib/
 *.db
 *.db-wal
 *.db-shm
+files-before-sqlite-*/
