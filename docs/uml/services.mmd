@@ -1,0 +1,207 @@
+classDiagram
+  direction LR
+  class Timesheet {
+    +snapshot() AccountData
+    +addListener() void
+    +removeListener() void
+    +clock() Clock
+    +vacationNeedsApproval() void
+    +dailyLimit() void
+    +projectChoices() void
+  }
+  class TimeClock {
+    +addListener() void
+    +removeListener() void
+    +status() Status
+    +state() Optional
+    +canClockIn() boolean
+    +clockIn() void
+    +pause() void
+  }
+  class WorkTimeRules {
+    +requiredBreakMinutes() long
+    +breakMinutes() long
+    +hasOverlap() boolean
+    +check() List
+  }
+  class HolidayCalendar {
+    +state() FederalState
+    +nameOf() Optional
+    +isHoliday() boolean
+    +year() Map
+  }
+  class AuthService {
+    +listener() void
+    +users() List
+    +hasUsers() boolean
+    +find() Optional
+    +normalize() String
+    +isValidEmail() boolean
+    +register() User
+  }
+  class SessionService {
+    +startup() void
+    +deviceId() String
+    +currentId() String
+    +current() Optional
+    +hasRemembered() boolean
+    +restore() Restore
+    +open() SessionRecord
+  }
+  class LeaveService {
+    +pending() List
+    +approve() LeaveDecision
+    +reject() LeaveDecision
+    +unseen() List
+    +markSeen() void
+    +history() List
+  }
+  class ProjectBudgets {
+    +compute() Report
+    +byUrgency() List
+    +money() String
+    +parseMoney() long
+  }
+  class AuditLog {
+    +events() List
+    +head() String
+    +append() AuditEvent
+    +firstBroken() int
+    +isIntact() boolean
+  }
+  class Repository {
+    +vault() Vault
+    +loadUsers() List
+    +saveUsers() void
+    +loadOrg() Optional
+    +saveOrg() void
+    +loadAccount() AccountData
+    +saveAccount() void
+  }
+  class StructureStore {
+    +load() Structure
+    +save() void
+  }
+  class SessionStore {
+    +load() List
+    +save() void
+    +device() Optional
+  }
+  class LeaveStore {
+    +load() List
+    +save() void
+  }
+  class Vault {
+    +store() BlobStore
+    +read() Optional
+    +write() void
+  }
+  class BlobStore {
+    <<interface>>
+  }
+  class FileBlobStore {
+    +current() Optional
+    +previous() Optional
+    +put() void
+    +quarantine() void
+    +describe() String
+    +kind() String
+  }
+  class SqliteBlobStore {
+    +open() SqliteBlobStore
+    +driverAvailable() boolean
+    +current() Optional
+    +previous() Optional
+    +put() void
+    +quarantine() void
+    +size() int
+  }
+  class Storage {
+    +open() BlobStore
+  }
+  class Crypto {
+    +encrypt() byte[]
+    +decrypt() byte[]
+    +token() String
+    +sha256() String
+    +hmac() String
+    +sameHex() boolean
+  }
+  class MasterKey {
+    +loadOrCreate() byte[]
+  }
+  class PasswordHasher {
+    +hash() String
+    +verify() boolean
+    +needsRehash() boolean
+    +wipe() void
+  }
+  class PasswordPolicy {
+    +violation() String
+    +strength() int
+  }
+  class Turnstile {
+    +start() Challenge
+    +isTestSecret() boolean
+  }
+  class DeviceInfo {
+    <<record>>
+    +String host
+    +String os
+    +List localIps
+    +String publicIp
+    +detect() DeviceInfo
+    +localIpText() String
+    +describeIps() String
+    +sameNetwork() boolean
+    +mergedLocalIps() String
+  }
+  class AccountData {
+    <<record>>
+    +Contract contract
+    +Preferences preferences
+    +List days
+    +Map months
+    +List audit
+    +ClockState clock
+    +fresh() AccountData
+  }
+  class `AuthService.Listener` {
+    <<interface>>
+    +passwordChanged()
+    +deactivated()
+  }
+  `AuthService.Listener` <|.. SessionService
+  AuthService o-- `AuthService.Listener`
+  BlobStore <|.. FileBlobStore
+  BlobStore <|.. SqliteBlobStore
+  Timesheet *-- AuditLog
+  Timesheet *-- HolidayCalendar
+  TimeClock *-- Timesheet
+  AuthService *-- PasswordHasher
+  AuthService *-- Repository
+  SessionService *-- Crypto
+  SessionService *-- SessionStore
+  LeaveService *-- LeaveStore
+  LeaveService *-- Repository
+  Repository *-- Vault
+  StructureStore *-- Vault
+  SessionStore *-- Vault
+  LeaveStore *-- Vault
+  Vault *-- BlobStore
+  Vault *-- Crypto
+  Timesheet ..> AccountData
+  Timesheet ..> WorkTimeRules
+  TimeClock ..> WorkTimeRules
+  AuthService ..> PasswordPolicy
+  AuthService ..> Turnstile
+  SessionService ..> AuthService
+  SessionService ..> DeviceInfo
+  LeaveService ..> Timesheet
+  ProjectBudgets ..> AccountData
+  AuditLog ..> Crypto
+  Repository ..> AccountData
+  Vault ..> FileBlobStore
+  Storage ..> BlobStore
+  Storage ..> FileBlobStore
+  Storage ..> SqliteBlobStore

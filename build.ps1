@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
 $App = 'Stundenzettel'
-$Version = '2.3.0'
+$Version = '2.4.0'
 $Vendor = 'YooProject'
 $Main = 'dev.yooproject.Main'
 $Modules = 'java.base,java.desktop,java.logging,java.net.http,java.sql,jdk.httpserver,jdk.crypto.ec,jdk.localedata'

@@ -79,9 +79,13 @@ final class MainWindow extends JFrame {
     private final AuditPage audit;
     private final StructurePage structurePage;
     private final TeamPage team;
+    private final LeavePage leavePage;
     private final IdleMonitor idle;
     private final Timer heartbeat = new Timer(1000, e -> tick());
-    private final Timer budgetTimer = new Timer(BUDGET_REFRESH_MS, e -> refreshBudgetBadge());
+    private final Timer budgetTimer = new Timer(BUDGET_REFRESH_MS, e -> {
+        refreshBudgetBadge();
+        refreshLeave();
+    });
     private final TrayBridge tray;
     private final ClockEvents clockEvents = new ClockEvents();
     private final JPanel root = new JPanel(new BorderLayout());
@@ -112,6 +116,7 @@ final class MainWindow extends JFrame {
         this.team = user.isAdmin() ? new TeamPage(context, user, session.sheet(), toaster, this::openEmployee, this::openSessionsOf) : null;
         this.audit = user.isAdmin() ? new AuditPage(context, user, session.sheet()) : null;
         this.structurePage = user.isAdmin() ? new StructurePage(context, toaster) : null;
+        this.leavePage = user.isAdmin() ? new LeavePage(context, user, toaster, this::closeViewing, this::leaveBadge) : null;
 
         rail = new NavigationRail(item -> navigate(item.id()));
         rail.section(I18n.t("nav.section.work"));
@@ -121,6 +126,7 @@ final class MainWindow extends JFrame {
         if (team != null) {
             rail.section(I18n.t("nav.section.admin"));
             rail.add(new NavigationRail.Item("team", Glyph.Kind.TEAM, I18n.t("nav.team"), false, mod() + "3"));
+            rail.add(new NavigationRail.Item("leave", Glyph.Kind.CALENDAR, I18n.t("nav.leave"), false, mod() + "7"));
             rail.add(new NavigationRail.Item("structure", Glyph.Kind.TREE, I18n.t("nav.structure"), false, mod() + "4"));
             rail.add(new NavigationRail.Item("audit", Glyph.Kind.AUDIT, I18n.t("nav.audit"), false, mod() + "5"));
         }
@@ -158,6 +164,7 @@ final class MainWindow extends JFrame {
                 timesheet.focusDefault();
                 recoverStaleSession();
                 refreshBudgetBadge();
+                refreshLeave();
             }
 
             @Override
@@ -273,6 +280,7 @@ final class MainWindow extends JFrame {
             case "team" -> show(team);
             case "structure" -> show(structurePage);
             case "sessions" -> show(sessions);
+            case "leave" -> show(leavePage);
             case "audit" -> {
                 if (viewingSaver != null) {
                     viewingSaver.flushNow();
@@ -307,6 +315,7 @@ final class MainWindow extends JFrame {
             case "team" -> team;
             case "structure" -> structurePage;
             case "sessions" -> sessions;
+            case "leave" -> leavePage;
             case "audit" -> audit;
             default -> null;
         };
@@ -397,6 +406,55 @@ final class MainWindow extends JFrame {
         } catch (RuntimeException e) {
             Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), e);
         }
+    }
+
+    // ---------------------------------------------------------------- vacation requests
+
+    private void leaveBadge(int count) {
+        rail.badge("leave", count > 0 ? new NavigationRail.Badge(Integer.toString(count), Theme.ACCENT) : null);
+    }
+
+    /** Admins: number of open requests on the menu. Employees: tell them about decisions once. */
+    private void refreshLeave() {
+        var leave = session.context().leave();
+        var user = session.user();
+        new SwingWorker<Object, Void>() {
+            @Override
+            protected Object doInBackground() throws Exception {
+                return user.isAdmin() ? (Object) leave.pending().size() : leave.unseen(user.id());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    var result = get();
+                    if (result instanceof Integer count) {
+                        leaveBadge(count);
+                        return;
+                    }
+                    @SuppressWarnings("unchecked")
+                    var decisions = (List<dev.yooproject.model.LeaveDecision>) result;
+                    if (decisions.isEmpty()) {
+                        return;
+                    }
+                    var format = java.time.format.DateTimeFormatter.ofPattern("dd.MM.");
+                    for (var d : decisions) {
+                        var range = format.format(d.from()) + " – " + format.format(d.to());
+                        if (d.approved()) {
+                            toaster.show(Dialogs.Tone.SUCCESS, I18n.t("leave.yourApproved"), I18n.t("leave.yourApprovedText", range, d.decidedBy()));
+                        } else {
+                            toaster.show(Dialogs.Tone.WARNING, I18n.t("leave.yourRejected"), I18n.t("leave.yourRejectedText", range,
+                                    d.decidedBy(), d.comment().isBlank() ? "–" : d.comment()));
+                        }
+                    }
+                    leave.markSeen(user.id());
+                    session.flush();
+                    timesheet.activated();
+                } catch (Exception e) {
+                    // not important enough to bother the person
+                }
+            }
+        }.execute();
     }
 
     // ---------------------------------------------------------------- lock
@@ -580,6 +638,9 @@ final class MainWindow extends JFrame {
             order.addAll(List.of("team", "structure", "audit"));
         }
         order.add("sessions");
+        if (team != null) {
+            order.add("leave");
+        }
         for (int i = 0; i < order.size(); i++) {
             var id = order.get(i);
             bind(KeyStroke.getKeyStroke(KeyEvent.VK_1 + i, SHORTCUT), () -> go(id));
@@ -652,6 +713,7 @@ final class MainWindow extends JFrame {
                     }
                 });
             }));
+            list.add(new CommandPalette.Command(I18n.t("nav.leave"), admin, Glyph.Kind.CALENDAR, mod() + "7", () -> go("leave")));
             list.add(new CommandPalette.Command(I18n.t("team.add"), admin, Glyph.Kind.USER, "", () -> {
                 go("team");
                 team.addEmployee();

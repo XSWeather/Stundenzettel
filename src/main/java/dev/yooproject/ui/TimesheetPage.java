@@ -316,7 +316,7 @@ final class TimesheetPage extends Page {
         }
         var types = new JMenu(single ? I18n.t("day.type") : I18n.t("calendar.typeFor", dates.size()));
         types.setEnabled(editable);
-        for (var type : DayType.values()) {
+        for (var type : DayType.selectable()) {
             types.add(menuItem(I18n.label(type), () -> applyType(dates, type)));
         }
         menu.add(types);
@@ -345,10 +345,15 @@ final class TimesheetPage extends Page {
 
     private void applyType(List<LocalDate> dates, DayType type) {
         boolean skipFree = dates.size() > 1 && type.isAbsence();
-        guarded(() -> sheet.putAll(dates.stream()
+        var changed = dates.stream()
                 .filter(date -> !skipFree || sheet.isWorkingDay(date))
                 .map(date -> sheet.day(date).withType(type))
-                .toList()));
+                .toList();
+        long requested = changed.stream().filter(d -> sheet.day(d.date()).type() != DayType.VACATION).count();
+        guarded(() -> sheet.putAll(changed));
+        if (type == DayType.VACATION && sheet.vacationNeedsApproval() && requested > 0) {
+            toaster.show(Dialogs.Tone.INFO, I18n.t("leave.sentTitle"), I18n.t("leave.sentText", requested));
+        }
     }
 
     private void paste(List<LocalDate> dates) {

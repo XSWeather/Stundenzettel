@@ -29,6 +29,7 @@ final class Session {
         var data = context.repository().loadAccount(user.id());
         var sheet = new Timesheet(data, user.email(), false, context.clock());
         sheet.dailyLimit(() -> context.org().dailyLimit());
+        sheet.vacationNeedsApproval(!user.isAdmin());
         sheet.projectChoices(() -> context.structure().projectNamesFor(user.id()));
         return new Session(context, user, sheet, onSaveError);
     }

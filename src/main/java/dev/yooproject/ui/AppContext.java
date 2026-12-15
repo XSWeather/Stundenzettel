@@ -48,6 +48,7 @@ public final class AppContext {
     private final AuthService auth;
     private final SessionService sessions;
     private final dev.yooproject.storage.BlobStore storage;
+    private final dev.yooproject.service.LeaveService leave;
     private final Crypto crypto;
     private final UiPreferences preferences;
     private final ReportService reports;
@@ -65,6 +66,8 @@ public final class AppContext {
         this.auth = auth;
         this.sessions = sessions;
         this.storage = storage;
+        this.leave = new dev.yooproject.service.LeaveService(repository,
+                new dev.yooproject.storage.LeaveStore(repository.vault()), auth::users, clock);
         this.crypto = crypto;
         this.preferences = preferences;
         this.org = org;
@@ -82,6 +85,10 @@ public final class AppContext {
 
     AuthService auth() {
         return auth;
+    }
+
+    dev.yooproject.service.LeaveService leave() {
+        return leave;
     }
 
     /** "sqlite" or "files". */

@@ -123,6 +123,7 @@ public final class Theme {
         TYPE_COLORS.put(DayType.VACATION, new Color(0x3C8250));
         TYPE_COLORS.put(DayType.SICK, new Color(0xB3402F));
         TYPE_COLORS.put(DayType.FLEX_DAY, new Color(0xB57A1E));
+        TYPE_COLORS.put(DayType.VACATION_PENDING, new Color(0x9A968C));
         if (accent == Accent.FOREST) {
             TYPE_COLORS.put(DayType.VACATION, new Color(0x6F8F2E));
         }

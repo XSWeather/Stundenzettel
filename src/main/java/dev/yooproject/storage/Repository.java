@@ -42,6 +42,10 @@ public final class Repository {
 
     private final Vault vault;
 
+    public Vault vault() {
+        return vault;
+    }
+
     public Repository(Vault vault) {
         this.vault = vault;
     }

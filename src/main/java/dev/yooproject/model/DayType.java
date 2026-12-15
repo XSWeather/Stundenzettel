@@ -6,7 +6,14 @@ public enum DayType {
     BUSINESS_TRIP(false, false, true),
     VACATION(true, true, false),
     SICK(true, true, false),
-    FLEX_DAY(false, true, false);
+    FLEX_DAY(false, true, false),
+    /** Vacation asked for but not yet approved: still a normal working day for target and balance. */
+    VACATION_PENDING(false, true, false);
+
+    /** Types a person can pick by hand; {@link #VACATION_PENDING} only arises from a vacation request. */
+    public static java.util.List<DayType> selectable() {
+        return java.util.Arrays.stream(values()).filter(t -> t != VACATION_PENDING).toList();
+    }
 
     private final boolean exempt;
     private final boolean absence;

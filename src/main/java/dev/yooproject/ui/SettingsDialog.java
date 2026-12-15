@@ -427,7 +427,7 @@ final class SettingsDialog extends FluentDialog {
                 error.setText(Dialogs.error(ex));
             }
         });
-        var version = new JLabel(I18n.t("app.name") + " 2.3");
+        var version = new JLabel(I18n.t("app.name") + " 2.4");
         var storageLabel = new JLabel(I18n.t(session.context().storageKind().equals("sqlite")
                 ? "settings.storage.sqlite" : "settings.storage.files"));
         storageLabel.setFont(Theme.BODY);

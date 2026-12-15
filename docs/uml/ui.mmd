@@ -1,0 +1,91 @@
+classDiagram
+  direction LR
+  class App {
+  }
+  class Main {
+  }
+  class AppContext {
+  }
+  class Session {
+  }
+  class LoginWindow {
+  }
+  class MainWindow {
+  }
+  class LockScreen {
+  }
+  class NavigationRail {
+  }
+  class CommandPalette {
+  }
+  class Page {
+  }
+  class TimesheetPage {
+  }
+  class ProjectsPage {
+  }
+  class LeavePage {
+  }
+  class SessionsPage {
+  }
+  class TeamPage {
+  }
+  class StructurePage {
+  }
+  class AuditPage {
+  }
+  class SettingsDialog {
+  }
+  class AccountSaver {
+  }
+  class TrayBridge {
+  }
+  class IdleMonitor {
+  }
+  class CaptchaBox {
+  }
+  Page <|-- TimesheetPage
+  Page <|-- ProjectsPage
+  Page <|-- LeavePage
+  Page <|-- SessionsPage
+  Page <|-- TeamPage
+  Page <|-- StructurePage
+  Page <|-- AuditPage
+  App *-- AppContext
+  App *-- LoginWindow
+  App *-- MainWindow
+  App *-- Session
+  Session *-- AccountSaver
+  Session *-- AppContext
+  LoginWindow *-- AppContext
+  MainWindow *-- AccountSaver
+  MainWindow *-- AuditPage
+  MainWindow *-- IdleMonitor
+  MainWindow *-- LeavePage
+  MainWindow *-- LockScreen
+  MainWindow *-- NavigationRail
+  MainWindow *-- Page
+  MainWindow *-- ProjectsPage
+  MainWindow *-- Session
+  MainWindow *-- SessionsPage
+  MainWindow *-- StructurePage
+  MainWindow *-- TeamPage
+  MainWindow *-- TimesheetPage
+  MainWindow *-- TrayBridge
+  LockScreen *-- Session
+  TimesheetPage *-- AppContext
+  ProjectsPage *-- AppContext
+  LeavePage *-- AppContext
+  SessionsPage *-- AppContext
+  TeamPage *-- AppContext
+  StructurePage *-- AppContext
+  AuditPage *-- AppContext
+  SettingsDialog *-- AppContext
+  SettingsDialog *-- NavigationRail
+  SettingsDialog *-- Session
+  TrayBridge *-- Session
+  Main ..> App
+  Main ..> AppContext
+  LoginWindow ..> CaptchaBox
+  MainWindow ..> CommandPalette
+  MainWindow ..> SettingsDialog

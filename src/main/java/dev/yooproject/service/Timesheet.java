@@ -89,6 +89,17 @@ public final class Timesheet {
         return clock;
     }
 
+    private boolean vacationNeedsApproval;
+
+    /** Employees: choosing "vacation" files a request (grey, pending) that an administrator approves. */
+    public void vacationNeedsApproval(boolean value) {
+        vacationNeedsApproval = value;
+    }
+
+    public boolean vacationNeedsApproval() {
+        return vacationNeedsApproval;
+    }
+
     public void dailyLimit(Supplier<Duration> limit) {
         this.dailyLimit = limit;
     }
@@ -198,7 +209,17 @@ public final class Timesheet {
         putAll(List.of(day));
     }
 
-    public void putAll(Collection<WorkDay> changed) {
+    public void putAll(Collection<WorkDay> requested) {
+        var changed = new ArrayList<WorkDay>(requested.size());
+        for (var day : requested) {
+            var before = days.get(day.date());
+            boolean newVacation = day.type() == DayType.VACATION && (before == null || before.type() != DayType.VACATION);
+            changed.add(vacationNeedsApproval && newVacation ? day.withType(DayType.VACATION_PENDING) : day);
+            if (vacationNeedsApproval && day.type() == DayType.VACATION_PENDING
+                    && (before == null || before.type() != DayType.VACATION_PENDING) && !newVacation) {
+                throw new IllegalArgumentException("error.leave.onlyRequest");
+            }
+        }
         for (var day : changed) {
             if (!isEditable(day.date())) {
                 throw new LockedException(readOnly ? "error.readOnly" : "error.month.locked");

@@ -1,0 +1,21 @@
+flowchart LR
+  app["app<br/>Main"] --> ui
+  app --> storage
+  app --> service
+  ui["ui<br/>Swing: окна, страницы"] --> service
+  ui --> storage
+  ui --> export
+  ui --> delivery
+  ui --> security
+  ui --> i18n
+  delivery["delivery<br/>SMTP, Webhook"] --> export
+  export["export<br/>CSV, подписанный отчёт"] --> service
+  service["service<br/>табель, часы, вход, сессии,<br/>отпуска, бюджеты"] --> storage
+  service --> security
+  service --> model
+  storage["storage<br/>Vault, SQLite/файлы"] --> security
+  storage --> model
+  security["security<br/>AES-GCM, PBKDF2,<br/>Turnstile, IP"] --> model
+  model["model<br/>неизменяемые records"]
+  i18n["i18n<br/>4 языка"]
+  ui --> model
