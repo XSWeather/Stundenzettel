@@ -19,4 +19,9 @@ mkdir build\run
 powershell -NoProfile -Command "$r=(Get-Location).Path; Get-ChildItem -Recurse -Filter *.java src\main\java | %% { $_.FullName.Substring($r.Length+1) -replace '\\','/' } | Set-Content -Encoding ascii build\run-sources.txt"
 javac --release 22 -encoding UTF-8 -d build\run @build\run-sources.txt || (pause & exit /b 1)
 xcopy /e /i /q /y src\main\resources build\run >nul
-start "" javaw -cp "build\run;%SQLITE%" dev.yooproject.Main
+set "DEMO1="
+set "DEMO2="
+if /i "%~1"=="demo" set "DEMO1=-Dstundenzettel.demo=true"
+if /i "%~1"=="demo" set DEMO2="-Dstundenzettel.home=%~dp0build\demo-data"
+if /i "%~1"=="demo" echo Demo-Modus: anna@demo.de / Demo-Zugang-2026
+start "" javaw -Dfile.encoding=UTF-8 %DEMO1% %DEMO2% -cp "build\run;%SQLITE%" dev.yooproject.Main

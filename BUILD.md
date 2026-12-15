@@ -1,73 +1,73 @@
-# Stundenzettel 2.3 — сборка, установщик и настройка
+# Stundenzettel 2.5 — Build, Installer und Einrichtung
 
-Учёт рабочего времени для Windows, Ubuntu и macOS: табельные часы, автоматические паузы, защита от переработки, роли «администратор/сотрудник», **бюджеты проектов (часы и деньги)**, журнал изменений с цепочкой хешей, подписанные отчёты, отправка в секретариат по e-mail или через API, **«оставаться в системе» с привязкой к IP, история входов, защита регистрации Cloudflare Turnstile**. Интерфейс на немецком, английском, русском и украинском.
+Arbeitszeiterfassung für Windows, Ubuntu und macOS: Stempeluhr, automatische Pausen, Schutz vor Überstunden, Rollen „Administrator/Mitarbeiter“, **Projektbudgets (Stunden und Geld)**, Änderungsprotokoll mit Hash-Kette, signierte Berichte, Versand an das Sekretariat per E-Mail oder API, **„Angemeldet bleiben“ mit IP-Bindung, Anmeldeverlauf, Registrierungsschutz durch Cloudflare Turnstile**. Oberfläche auf Deutsch, Englisch, Russisch und Ukrainisch.
 
-> **Что нового** — разделы [«Новое в 2.1»](#новое-в-21) и [«Новое в 2.2: SQLite, тесты, Git»](#новое-в-22-sqlite-тесты-git) в конце файла.
+> **Was ist neu** — siehe die Abschnitte [„Neu in 2.1“](#neu-in-21) und [„Neu in 2.2: SQLite, Tests, Git“](#neu-in-22-sqlite-tests-git) weiter unten in der Datei.
 
 ---
 
-## 1. Что нужно
+## 1. Voraussetzungen
 
-| Что | Зачем | Где взять |
+| Was | Wofür | Woher |
 |---|---|---|
-| **JDK 22** (или новее) | компиляция и `jpackage` | [Adoptium Temurin 22](https://adoptium.net/temurin/releases/?version=22) или Oracle OpenJDK 22 |
-| **IntelliJ IDEA** (необязательно) | запуск и отладка | Community Edition достаточно |
-| **WiX Toolset 3.14** (только Windows) | установщик `.exe` / `.msi` | [github.com/wixtoolset/wix3/releases](https://github.com/wixtoolset/wix3/releases) |
-| **fakeroot** (только Ubuntu) | пакет `.deb` | `sudo apt install fakeroot` |
+| **JDK 22** (oder neuer) | Kompilieren und `jpackage` | [Adoptium Temurin 22](https://adoptium.net/temurin/releases/?version=22) oder Oracle OpenJDK 22 |
+| **IntelliJ IDEA** (optional) | Starten und Debuggen | Community Edition genügt |
+| **WiX Toolset 3.14** (nur Windows) | Installer `.exe` / `.msi` | [github.com/wixtoolset/wix3/releases](https://github.com/wixtoolset/wix3/releases) |
+| **fakeroot** (nur Ubuntu) | `.deb`-Paket | `sudo apt install fakeroot` |
 
-Сторонних библиотек нет — Maven ничего не скачивает, сборка работает и без интернета.
+Es gibt keine Fremdbibliotheken — Maven lädt nichts herunter, der Build funktioniert auch ohne Internet.
 
-Пользователю на конечном компьютере Java **не нужна**: установщик содержит урезанную среду выполнения (~85 МБ).
+Auf dem Zielrechner wird Java **nicht** benötigt: Der Installer enthält eine verkleinerte Laufzeitumgebung (~85 MB).
 
 ---
 
-## 2. Запуск из IntelliJ IDEA
+## 2. Start aus IntelliJ IDEA
 
-1. `File → Open…` → папка `Stundenzettel` (с `pom.xml`).
-2. `File → Project Structure → Project → SDK`: выбрать JDK 22 (у вас уже стоит `22`).
-3. Открыть `src/main/java/dev/yooproject/Main.java` → зелёная стрелка → **Run 'Main.main()'**.
+1. `File → Open…` → Ordner `Stundenzettel` (mit der `pom.xml`).
+2. `File → Project Structure → Project → SDK`: JDK 22 auswählen (bei Ihnen ist bereits `22` eingestellt).
+3. `src/main/java/dev/yooproject/Main.java` öffnen → grüner Pfeil → **Run 'Main.main()'**.
 
-Чтобы при разработке не трогать «боевые» данные, укажите отдельную папку:
+Damit die „echten“ Daten bei der Entwicklung unberührt bleiben, geben Sie einen separaten Ordner an:
 `Run → Edit Configurations → VM options`: `-Dstundenzettel.home=C:\temp\sz-dev`
 
-Сборка jar через Maven: `mvn package` → `target/Stundenzettel.jar` (запуск: `java -jar target/Stundenzettel.jar`).
+jar-Build mit Maven: `mvn package` → `target/Stundenzettel.jar` (Start: `java -jar target/Stundenzettel.jar`).
 
 ---
 
-### Ошибка «Could not find or load main class dev.yooproject.Main»
+### Fehler „Could not find or load main class dev.yooproject.Main“
 
-Это значит, что IntelliJ запустил программу, **не скомпилировав её**: папка `target\classes` пустая. Код тут ни при чём. Порядок действий:
+Das bedeutet, dass IntelliJ das Programm gestartet hat, **ohne es zu kompilieren**: Der Ordner `target\classes` ist leer. Am Code liegt es nicht. Vorgehen:
 
-1. Справа панель **Maven** → кнопка **Reload All Maven Projects** (круговые стрелки).
+1. Rechts im **Maven**-Panel auf **Reload All Maven Projects** klicken (Kreispfeile).
 2. `File → Project Structure → Project`: SDK = **22**, Language level = **22**.
-3. `Build → Rebuild Project`, затем дождаться «Build completed successfully» внизу.
-4. Запускать конфигурацию **Stundenzettel** (она есть в списке вверху справа и сама компилирует перед запуском).
+3. `Build → Rebuild Project`, dann unten auf „Build completed successfully“ warten.
+4. Die Konfiguration **Stundenzettel** starten (sie steht oben rechts in der Liste und kompiliert vor dem Start selbst).
 
-Если вкладки Maven нет: правый клик по `pom.xml` → **Add as Maven Project**.
+Fehlt der Maven-Tab: Rechtsklick auf `pom.xml` → **Add as Maven Project**.
 
-Запасной вариант без IntelliJ: двойной клик по **`run.cmd`** (Windows) или `./run.sh` (Linux/macOS) — скрипт сам компилирует и запускает.
+Ausweichlösung ohne IntelliJ: Doppelklick auf **`run.cmd`** (Windows) oder `./run.sh` (Linux/macOS) — das Skript kompiliert und startet selbst. Mit **`run.cmd demo`** / `./run.sh demo` startet das Programm mit Beispieldaten. Eine ausführliche Anleitung finden Sie in [run.md](run.md).
 
-## 3. Установщик для Windows (.exe / .msi + ярлык)
+## 3. Installer für Windows (.exe / .msi + Verknüpfung)
 
 ```bat
-:: 1. JDK 22 и WiX 3.14 установлены, папка WiX\bin есть в PATH
-::    (установщик WiX добавляет её сам; проверка: candle -?)
-:: 2. В папке проекта:
+:: 1. JDK 22 und WiX 3.14 sind installiert, der Ordner WiX\bin steht im PATH
+::    (der WiX-Installer trägt ihn selbst ein; Prüfung: candle -?)
+:: 2. Im Projektordner:
 build.cmd
 ```
 
-Результат в `dist\`:
+Ergebnis in `dist\`:
 
-| Файл | Что это |
+| Datei | Was das ist |
 |---|---|
-| `Stundenzettel-2.3.0.exe` | установщик: выбор папки, **ярлык на рабочем столе** (спрашивает), пункт в меню «Пуск» |
-| `Stundenzettel-2.3.0.msi` | то же для групповых политик / Intune / SCCM |
-| `Stundenzettel\Stundenzettel.exe` | портативная версия без установки (можно носить на флешке) |
-| `Stundenzettel.jar` | для запуска через `java -jar` |
+| `Stundenzettel-2.5.0.exe` | Installer: Ordnerauswahl, **Desktop-Verknüpfung** (wird abgefragt), Eintrag im Startmenü |
+| `Stundenzettel-2.5.0.msi` | dasselbe für Gruppenrichtlinien / Intune / SCCM |
+| `Stundenzettel\Stundenzettel.exe` | portable Version ohne Installation (passt auf einen USB-Stick) |
+| `Stundenzettel.jar` | zum Starten mit `java -jar` |
 
-Установка идёт **в профиль пользователя** — права администратора не нужны. Повторная установка новой версии обновляет старую (фиксированный `--win-upgrade-uuid` в `build.ps1`, не меняйте его).
+Die Installation erfolgt **ins Benutzerprofil** — Administratorrechte sind nicht nötig. Eine erneute Installation einer neuen Version aktualisiert die alte (feste `--win-upgrade-uuid` in `build.ps1`, bitte nicht ändern).
 
-**Ярлык для портативной версии** (если без установщика):
+**Verknüpfung für die portable Version** (falls ohne Installer):
 
 ```powershell
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:USERPROFILE\Desktop\Stundenzettel.lnk")
@@ -76,14 +76,14 @@ $s.IconLocation = "$PWD\dist\Stundenzettel\Stundenzettel.exe,0"
 $s.Save()
 ```
 
-или правой кнопкой по `Stundenzettel.exe` → «Отправить → Рабочий стол (создать ярлык)».
+oder Rechtsklick auf `Stundenzettel.exe` → „Senden an → Desktop (Verknüpfung erstellen)“.
 
-> **SmartScreen.** Неподписанный `.exe` при первом запуске вызывает предупреждение «Windows защитила ваш компьютер» → «Подробнее» → «Выполнить в любом случае». Чтобы его не было, подпишите файл сертификатом подписи кода:
-> `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a dist\Stundenzettel-2.3.0.exe`
+> **SmartScreen.** Eine nicht signierte `.exe` löst beim ersten Start die Warnung „Der Computer wurde durch Windows geschützt“ aus → „Weitere Informationen“ → „Trotzdem ausführen“. Damit die Warnung nicht erscheint, signieren Sie die Datei mit einem Codesignatur-Zertifikat:
+> `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a dist\Stundenzettel-2.5.0.exe`
 
 ---
 
-## 4. Установщик для Ubuntu / Debian (.deb)
+## 4. Installer für Ubuntu / Debian (.deb)
 
 ```bash
 sudo apt install openjdk-22-jdk fakeroot
@@ -92,77 +92,77 @@ chmod +x build.sh
 sudo apt install ./dist/stundenzettel_*.deb
 ```
 
-После установки «Stundenzettel» появляется в меню приложений (категория «Офис»), его можно закрепить в доке. Программа ставится в `/opt/stundenzettel`, удаляется командой `sudo apt remove stundenzettel`.
+Nach der Installation erscheint „Stundenzettel“ im Anwendungsmenü (Kategorie „Büro“) und lässt sich an das Dock anheften. Das Programm wird nach `/opt/stundenzettel` installiert und mit `sudo apt remove stundenzettel` entfernt.
 
-Без `.deb`: `dist/Stundenzettel/bin/Stundenzettel` — портативная версия.
+Ohne `.deb`: `dist/Stundenzettel/bin/Stundenzettel` — portable Version.
 
-На Fedora/openSUSE при наличии `rpmbuild` скрипт дополнительно соберёт `.rpm`.
+Unter Fedora/openSUSE baut das Skript bei vorhandenem `rpmbuild` zusätzlich ein `.rpm`.
 
 ---
 
-## 5. Установщик для macOS (.dmg)
+## 5. Installer für macOS (.dmg)
 
 ```bash
-brew install --cask temurin@22      # или установщик с adoptium.net
+brew install --cask temurin@22      # oder der Installer von adoptium.net
 chmod +x build.sh
 ./build.sh
-open dist/Stundenzettel-2.3.0.dmg   # перетащить в «Программы»
+open dist/Stundenzettel-2.5.0.dmg   # in „Programme“ ziehen
 ```
 
-Собирайте на Mac с тем же процессором, что у пользователей (Apple Silicon → arm64, Intel → x64).
+Bauen Sie auf einem Mac mit demselben Prozessor wie bei den Anwendern (Apple Silicon → arm64, Intel → x64).
 
-> **Gatekeeper.** Неподписанное приложение при первом запуске: правый клик → «Открыть» → «Открыть». Для распространения без предупреждений нужен Apple Developer ID: в `build.sh` добавить `--mac-sign --mac-signing-key-user-name "Developer ID Application: …"` и нотаризовать (`xcrun notarytool submit … --wait`, затем `xcrun stapler staple`).
-
----
-
-## 6. Новая версия
-
-Поменяйте `VERSION` в `build.sh`, `$Version` в `build.ps1` и `<version>` в `pom.xml` (формат `2.1.0`), затем пересоберите. Данные пользователей не затрагиваются.
+> **Gatekeeper.** Eine nicht signierte App beim ersten Start: Rechtsklick → „Öffnen“ → „Öffnen“. Für die Weitergabe ohne Warnungen wird eine Apple Developer ID benötigt: in `build.sh` `--mac-sign --mac-signing-key-user-name "Developer ID Application: …"` ergänzen und notarisieren (`xcrun notarytool submit … --wait`, danach `xcrun stapler staple`).
 
 ---
 
-## 7. Первый запуск и роли
+## 6. Neue Version
 
-1. Первая созданная учётная запись автоматически становится **администратором** (секретариат / руководитель).
-2. Сотрудники регистрируются сами на том же компьютере (локально: e-mail + пароль) — либо, если администратор отключил самостоятельную регистрацию, их заводит администратор: **Команда → Добавить сотрудника** (выдаётся одноразовый пароль, при первом входе человек обязан задать свой).
-3. Администратор в разделе **Команда** видит всех: кто сейчас на работе, часы за месяц, сальдо, статус месяца. Там же: просмотр табеля сотрудника, **график работы** (часы в неделю, рабочие дни, отпуск, федеральная земля), сброс пароля (одноразовый пароль), отключение, назначение админом.
-4. Сотрудник не может сам изменить свою норму часов — только администратор.
-
-**Рабочий день сотрудника:** «Отметить приход» → описание задачи («Над чем работаете?») → часы идут. При бездействии дольше заданного (по умолчанию 10 мин) время автоматически уходит в паузу; по возвращении программа спрашивает, засчитать ли это время как перерыв или как работу. Когда норма выполнена — уведомление; за 15 минут до максимума (10 ч) — предупреждение; по желанию — автоматическое завершение. Если при уходе не хватает обязательного перерыва по § 4 ArbZG (30 мин после 6 ч, 45 мин после 9 ч), он вычитается автоматически.
-
-**Конец месяца:** «Сдать месяц» → месяц блокируется → подписанный отчёт уходит в секретариат. Изменить сданный месяц можно, только если администратор откроет его снова (это попадает в журнал).
+Ändern Sie `VERSION` in `build.sh`, `$Version` in `build.ps1` und `<version>` in der `pom.xml` (Format `2.1.0`) und bauen Sie neu. Die Daten der Benutzer bleiben unberührt.
 
 ---
 
-## 8. Отправка отчётов в секретариат
+## 7. Erster Start und Rollen
 
-`Настройки → Отправка` (видно только администратору). Кнопка **«Отправить тестовый отчёт»** проверяет настройки сразу.
+1. Das zuerst angelegte Konto wird automatisch **Administrator** (Sekretariat / Leitung).
+2. Mitarbeiter registrieren sich selbst auf demselben Rechner (lokal: E-Mail + Passwort) — oder, falls der Administrator die Selbstregistrierung abgeschaltet hat, legt der Administrator sie an: **Team → Mitarbeiter hinzufügen** (es wird ein Einmalpasswort vergeben, das die Person bei der ersten Anmeldung durch ein eigenes ersetzen muss).
+3. Im Bereich **Team** sieht der Administrator alle: wer gerade arbeitet, Stunden im Monat, Saldo, Monatsstatus. Ebenfalls dort: Stundenzettel eines Mitarbeiters ansehen, **Arbeitszeitmodell** (Wochenstunden, Arbeitstage, Urlaub, Bundesland), Passwort zurücksetzen (Einmalpasswort), deaktivieren, zum Administrator machen.
+4. Ein Mitarbeiter kann seine Sollzeit nicht selbst ändern — nur der Administrator.
 
-### E-mail (SMTP)
+**Arbeitstag eines Mitarbeiters:** „Einstempeln“ → Beschreibung der Aufgabe („Woran arbeiten Sie?“) → die Zeit läuft. Bei Inaktivität über die eingestellte Dauer (standardmäßig 10 Min.) geht die Zeit automatisch in die Pause; bei der Rückkehr fragt das Programm, ob diese Zeit als Pause oder als Arbeit zählen soll. Ist die Sollzeit erreicht, erscheint ein Hinweis; 15 Minuten vor dem Maximum (10 Std.) kommt eine Warnung; auf Wunsch wird automatisch beendet. Fehlt beim Ausstempeln die gesetzliche Pause nach § 4 ArbZG (30 Min. nach 6 Std., 45 Min. nach 9 Std.), wird sie automatisch abgezogen.
 
-| Провайдер | Сервер | Порт | Защита | Пароль |
+**Monatsende:** „Monat abgeben“ → der Monat wird gesperrt → ein signierter Bericht geht an das Sekretariat. Ein abgegebener Monat lässt sich nur ändern, wenn der Administrator ihn wieder öffnet (das wird protokolliert).
+
+---
+
+## 8. Berichtsversand an das Sekretariat
+
+`Einstellungen → Versand` (nur für Administratoren sichtbar). Die Schaltfläche **„Testbericht senden“** prüft die Einstellungen sofort.
+
+### E-Mail (SMTP)
+
+| Anbieter | Server | Port | Verschlüsselung | Passwort |
 |---|---|---|---|---|
-| Gmail / Google Workspace | `smtp.gmail.com` | 465 | SSL/TLS | пароль приложения (нужна 2FA) |
-| Microsoft 365 / Outlook | `smtp.office365.com` | 587 | STARTTLS | у ящика должен быть включён «Authenticated SMTP» (см. примечание ниже) |
-| IONOS | `smtp.ionos.de` | 587 | STARTTLS | пароль ящика |
-| Strato | `smtp.strato.de` | 465 | SSL/TLS | пароль ящика |
-| Яндекс | `smtp.yandex.ru` | 465 | SSL/TLS | пароль приложения |
+| Gmail / Google Workspace | `smtp.gmail.com` | 465 | SSL/TLS | App-Passwort (2FA erforderlich) |
+| Microsoft 365 / Outlook | `smtp.office365.com` | 587 | STARTTLS | beim Postfach muss „Authenticated SMTP“ aktiviert sein (siehe Hinweis unten) |
+| IONOS | `smtp.ionos.de` | 587 | STARTTLS | Postfach-Passwort |
+| Strato | `smtp.strato.de` | 465 | SSL/TLS | Postfach-Passwort |
+| Yandex | `smtp.yandex.ru` | 465 | SSL/TLS | App-Passwort |
 
-> **Microsoft 365.** Microsoft постепенно отключает вход по паролю (Basic Auth) для SMTP: с конца декабря 2026 года он выключен по умолчанию, но администратор тенанта может включить его снова; окончательную дату отключения Microsoft обещает объявить во второй половине 2027 года. Если ваш ящик в Microsoft 365, надёжнее использовать режим **API / Webhook** (например, через Power Automate) или отдельный почтовый ящик у другого провайдера только для отправки отчётов.
+> **Microsoft 365.** Microsoft schaltet die Anmeldung per Passwort (Basic Auth) für SMTP schrittweise ab: Ende Dezember 2026 ist sie standardmäßig deaktiviert, der Tenant-Administrator kann sie jedoch wieder aktivieren; das endgültige Abschaltdatum will Microsoft in der zweiten Hälfte 2027 bekanntgeben. Liegt Ihr Postfach bei Microsoft 365, ist der Modus **API / Webhook** (z. B. über Power Automate) oder ein separates Postfach bei einem anderen Anbieter ausschließlich für den Berichtsversand die zuverlässigere Wahl.
 
-Получателей можно указать несколько через запятую. Письмо содержит сводку, `CSV` (открывается в Excel) и подписанный `JSON`. Сертификат сервера проверяется вместе с именем хоста.
+Es können mehrere Empfänger durch Komma getrennt angegeben werden. Die E-Mail enthält eine Zusammenfassung, eine `CSV`-Datei (öffnet sich in Excel) und ein signiertes `JSON`. Das Serverzertifikat wird zusammen mit dem Hostnamen geprüft.
 
-### API / Webhook (для бухгалтерии, HR-системы, n8n, Zapier и т. п.)
+### API / Webhook (für Buchhaltung, HR-System, n8n, Zapier u. Ä.)
 
-Отчёт отправляется `POST`-запросом на ваш HTTPS-адрес:
+Der Bericht wird per `POST`-Anfrage an Ihre HTTPS-Adresse gesendet:
 
 ```
 Content-Type: application/json
-Authorization: Bearer <API-ключ>
-X-Stundenzettel-Signature: sha256=<HMAC-SHA256 тела запроса ключом подписи>
+Authorization: Bearer <API-Schlüssel>
+X-Stundenzettel-Signature: sha256=<HMAC-SHA256 des Anfragekörpers mit dem Signaturschlüssel>
 ```
 
-Проверка подписи на стороне сервера (Python):
+Signaturprüfung auf der Serverseite (Python):
 
 ```python
 import hmac, hashlib
@@ -171,239 +171,239 @@ def valid(body: bytes, header: str, secret: str) -> bool:
     return hmac.compare_digest(expected, header)
 ```
 
-Обычный `http://` разрешён только для `localhost` — данные о сотрудниках по сети без шифрования не уходят.
+Ein einfaches `http://` ist nur für `localhost` erlaubt — Daten über Mitarbeiter gehen nie unverschlüsselt über das Netzwerk.
 
-### Проверка подлинности отчёта
+### Echtheit eines Berichts prüfen
 
-`Команда → Проверить отчёт…` → выбрать `.json` из письма. Программа покажет, был ли файл изменён, сколько записей сделано табельными часами, сколько вручную и сколько исправлений внесено задним числом.
+`Team → Bericht prüfen…` → die `.json`-Datei aus der E-Mail auswählen. Das Programm zeigt, ob die Datei verändert wurde, wie viele Einträge mit der Stempeluhr, wie viele manuell erfasst und wie viele nachträglich korrigiert wurden.
 
 ---
 
-## 9. Где хранятся данные
+## 9. Wo die Daten liegen
 
-| Система | Папка |
+| System | Ordner |
 |---|---|
 | Windows | `%APPDATA%\Stundenzettel` |
 | macOS | `~/Library/Application Support/Stundenzettel` |
 | Ubuntu | `~/.local/share/stundenzettel` |
 
-- Сохранение **автоматическое**: через 0,4 с после любого изменения, при сворачивании окна, при выходе, при выключении компьютера и завершении сеанса.
-- Запись атомарная: сначала во временный файл, предыдущая версия сохраняется как `.bak`. Если файл повреждён, программа восстанавливается из `.bak`, а повреждённый файл откладывает в сторону.
-- Журналы ошибок: подпапка `logs`.
-- С версии 2.2 все записи лежат в одной базе **`stundenzettel.db`** (SQLite), каждая запись по-прежнему зашифрована AES-256-GCM. Настройки окна (`ui.properties`), ключ (`key.bin`) и журналы остаются файлами.
-- **Резервная копия / перенос на другой компьютер:** скопировать **всю папку целиком** (обязательно вместе с `key.bin` — без него данные не расшифровать). Программу перед этим закрыть.
+- Das Speichern erfolgt **automatisch**: 0,4 s nach jeder Änderung, beim Minimieren des Fensters, beim Beenden, beim Herunterfahren des Rechners und beim Abmelden der Sitzung.
+- Das Schreiben ist atomar: zuerst in eine temporäre Datei, die vorherige Version bleibt als `.bak` erhalten. Ist eine Datei beschädigt, stellt das Programm sie aus der `.bak` wieder her und legt die beschädigte Datei beiseite.
+- Fehlerprotokolle: Unterordner `logs`.
+- Seit Version 2.2 liegen alle Datensätze in einer einzigen Datenbank **`stundenzettel.db`** (SQLite), jeder Datensatz ist weiterhin mit AES-256-GCM verschlüsselt. Fenstereinstellungen (`ui.properties`), Schlüssel (`key.bin`) und Protokolle bleiben Dateien.
+- **Sicherung / Umzug auf einen anderen Rechner:** den **gesamten Ordner** kopieren (unbedingt mit `key.bin` — ohne diese Datei lassen sich die Daten nicht entschlüsseln). Das Programm vorher schließen.
 
 ---
 
-## 10. Безопасность — что защищено и где предел
+## 10. Sicherheit — was geschützt ist und wo die Grenze liegt
 
-| Мера | Что даёт |
+| Maßnahme | Wirkung |
 |---|---|
-| Пароли: PBKDF2-SHA256, 600 000 итераций, соль | пароли нигде не хранятся в открытом виде |
-| Блокировка после 5 неудачных попыток (30 с, затем дольше) | защита от перебора |
-| Данные: AES-256-GCM, имя файла участвует в проверке | файл нельзя прочитать или изменить в редакторе; нельзя подложить файл одного сотрудника другому |
-| Журнал изменений с цепочкой SHA-256 | удаление или правка записи журнала сразу видны («журнал повреждён с записи N») |
-| Записи помечены «табельные часы» / «вручную» | ручные правки и исправления задним числом видны в отчёте |
-| Нельзя записывать рабочее время в будущем | — |
-| Сданный месяц заблокирован | менять может только администратор, и это журналируется |
-| Отчёты подписаны HMAC-SHA256 | секретариат видит любое изменение файла |
-| «Оставаться в системе»: случайный 256-битный токен, в истории хранится только его SHA-256, токен меняется при каждом запуске | украденная копия истории ничего не даёт; старый токен перестаёт работать |
-| Привязка сохранённого входа к IP (локальному или внешнему) | с другого IP — снова пароль |
-| Смена/сброс пароля, отключение учётной записи, «Завершить сессию» | все сохранённые входы этого человека сразу недействительны |
-| История входов, включая неудачные попытки (IP, устройство, ОС) | видно, кто, когда и откуда пытался войти |
-| Cloudflare Turnstile при регистрации, проверка токена на сервере Cloudflare (siteverify) | боты не создают учётные записи |
-| Самостоятельную регистрацию можно отключить | новые учётные записи — только через администратора |
-| Одноразовый пароль после сброса → обязательная смена при входе | администратор не знает итоговый пароль сотрудника |
-| Пароли: минимум 10 символов, буквы разного регистра и цифры, запрет простых («Password123», «qwertz…», повторы), максимум 256 символов | — |
-| Все тексты от пользователей очищаются (HTML в подписях Swing, управляющие и bidi-символы) | нельзя подсунуть «HTML-ловушку» в имя или проект |
+| Passwörter: PBKDF2-SHA256, 600 000 Iterationen, Salt | Passwörter liegen nirgends im Klartext vor |
+| Sperre nach 5 Fehlversuchen (30 Sek., danach länger) | Schutz vor Durchprobieren |
+| Daten: AES-256-GCM, der Dateiname fließt in die Prüfung ein | die Datei lässt sich nicht lesen und nicht in einem Editor ändern; die Datei eines Mitarbeiters kann nicht einem anderen untergeschoben werden |
+| Änderungsprotokoll mit SHA-256-Kette | Löschen oder Ändern eines Protokolleintrags fällt sofort auf („Protokoll ab Eintrag N beschädigt“) |
+| Einträge sind mit „Stempeluhr“ / „manuell“ markiert | manuelle Änderungen und nachträgliche Korrekturen sind im Bericht sichtbar |
+| Arbeitszeit in der Zukunft kann nicht erfasst werden | — |
+| Abgegebener Monat ist gesperrt | ändern kann nur der Administrator, und das wird protokolliert |
+| Berichte sind mit HMAC-SHA256 signiert | das Sekretariat erkennt jede Änderung an der Datei |
+| „Angemeldet bleiben“: zufälliges 256-Bit-Token, im Verlauf wird nur dessen SHA-256 gespeichert, das Token wird bei jedem Start erneuert | eine gestohlene Kopie des Verlaufs nützt nichts; das alte Token funktioniert nicht mehr |
+| Bindung der gespeicherten Anmeldung an die IP (lokal oder extern) | von einer anderen IP aus — wieder Passwort |
+| Passwortänderung/-zurücksetzung, Deaktivierung des Kontos, „Sitzung beenden“ | alle gespeicherten Anmeldungen dieser Person sind sofort ungültig |
+| Anmeldeverlauf einschließlich fehlgeschlagener Versuche (IP, Gerät, Betriebssystem) | man sieht, wer sich wann und von wo anzumelden versuchte |
+| Cloudflare Turnstile bei der Registrierung, Token-Prüfung auf dem Cloudflare-Server (siteverify) | Bots legen keine Konten an |
+| Selbstregistrierung kann abgeschaltet werden | neue Konten nur über den Administrator |
+| Einmalpasswort nach dem Zurücksetzen → Änderungspflicht bei der Anmeldung | der Administrator kennt das endgültige Passwort des Mitarbeiters nicht |
+| Passwörter: mindestens 10 Zeichen, Groß- und Kleinbuchstaben und Ziffern, einfache Muster sind verboten („Password123“, „qwertz…“, Wiederholungen), höchstens 256 Zeichen | — |
+| Alle Texte von Benutzern werden bereinigt (HTML in Swing-Beschriftungen, Steuer- und Bidi-Zeichen) | in Name oder Projekt lässt sich keine „HTML-Falle“ einschleusen |
 
-**Честно о пределе:** пока программа работает только локально, ключ шифрования (`key.bin`) лежит на том же компьютере. Обычный пользователь ничего не подделает, но человек с правами администратора Windows и знаниями программирования теоретически может. Полностью исключить подделку можно только с центральным сервером: каждая отметка сразу уходит туда, и ключ подписи хранится только у секретариата. Формат отчётов и webhook уже рассчитан на это, так что переход на сервер не потребует переделывать клиент.
-
----
-
-## 11. Правовое (Германия)
-
-Учёт рабочего времени обязателен (решение BAG от 13.09.2022). Но автоматическое отслеживание активности — это обработка персональных данных: при наличии **производственного совета (Betriebsrat)** нужно его согласие (§ 87 абз. 1 № 6 BetrVG), сотрудников нужно проинформировать (ст. 13 GDPR/DSGVO). Порог бездействия можно поставить на 0 (`Настройки → Организация`) — тогда программа вообще не следит за мышью и клавиатурой.
+**Ehrlich zur Grenze:** Solange das Programm nur lokal läuft, liegt der Verschlüsselungsschlüssel (`key.bin`) auf demselben Rechner. Ein gewöhnlicher Benutzer kann nichts fälschen, eine Person mit Windows-Administratorrechten und Programmierkenntnissen theoretisch schon. Fälschungen ganz auszuschließen ist nur mit einem zentralen Server möglich: Jede Buchung geht sofort dorthin, und der Signaturschlüssel liegt nur beim Sekretariat. Das Format der Berichte und des Webhooks ist darauf schon ausgelegt, sodass der Umstieg auf einen Server keinen Umbau des Clients erfordert.
 
 ---
 
-## 12. Горячие клавиши
+## 11. Rechtliches (Deutschland)
 
-| Клавиши | Действие |
+Die Arbeitszeiterfassung ist Pflicht (Beschluss des BAG vom 13.09.2022). Die automatische Aktivitätserkennung ist jedoch eine Verarbeitung personenbezogener Daten: Gibt es einen **Betriebsrat**, ist dessen Zustimmung erforderlich (§ 87 Abs. 1 Nr. 6 BetrVG), und die Mitarbeiter müssen informiert werden (Art. 13 DSGVO). Die Inaktivitätsschwelle lässt sich auf 0 setzen (`Einstellungen → Organisation`) — dann überwacht das Programm Maus und Tastatur überhaupt nicht.
+
+---
+
+## 12. Tastenkürzel
+
+| Tasten | Aktion |
 |---|---|
-| `Ctrl+Shift+P` | команды и поиск (любое действие по названию) |
-| `Ctrl+1` … `Ctrl+6` | разделы меню |
-| `Ctrl+B` | свернуть / развернуть боковое меню |
-| `Ctrl+K` | приход / уход |
-| `Ctrl+N` | новая запись |
-| `Ctrl+Z` / `Ctrl+Y` | отменить / повторить |
-| `Ctrl+Shift+C` / `Ctrl+Shift+V` | копировать / вставить день |
-| `Ctrl+T` | сегодня |
-| `Alt+←` / `Alt+→` | месяц назад / вперёд |
-| `Ctrl+E` | экспорт CSV |
-| `Ctrl+P` | печать / PDF |
-| `Ctrl+,` | настройки |
-| `F1` | список клавиш |
+| `Strg+Umschalt+P` | Befehle und Suche (jede Aktion über ihren Namen) |
+| `Strg+1` … `Strg+6` | Menübereiche |
+| `Strg+B` | Seitenmenü ein-/ausklappen |
+| `Strg+K` | Einstempeln / Ausstempeln |
+| `Strg+N` | neuer Eintrag |
+| `Strg+Z` / `Strg+Y` | rückgängig / wiederholen |
+| `Strg+Umschalt+C` / `Strg+Umschalt+V` | Tag kopieren / einfügen |
+| `Strg+T` | heute |
+| `Alt+←` / `Alt+→` | einen Monat zurück / vor |
+| `Strg+E` | CSV-Export |
+| `Strg+P` | Drucken / PDF |
+| `Strg+,` | Einstellungen |
+| `F1` | Liste der Tastenkürzel |
 
-В календаре: стрелки, `Shift`+стрелки — выделить диапазон (например, отпуск на две недели одним действием через правый клик), `PgUp`/`PgDn`, `Home`, `Delete`, `Enter`. На Mac вместо `Ctrl` — `Cmd`.
+Im Kalender: Pfeiltasten, `Umschalt`+Pfeiltasten — einen Bereich markieren (z. B. zwei Wochen Urlaub in einem Schritt per Rechtsklick), `Bild↑`/`Bild↓`, `Pos1`, `Entf`, `Eingabe`. Auf dem Mac gilt `Cmd` statt `Strg`.
 
 ---
 
-## 13. Если что-то не так
+## 13. Wenn etwas nicht klappt
 
-| Симптом | Решение |
+| Symptom | Lösung |
 |---|---|
-| «Stundenzettel уже запущен» | программа открыта в другом окне или висит в трее — закрыть её там |
-| «Файл был изменён вне программы» | восстановить папку из резервной копии; повреждённый файл лежит рядом с суффиксом `.tampered-…` |
-| `jpackage` ругается на WiX | установить WiX **3.14**, перезапустить терминал, проверить `candle -?` |
-| `.deb` не собирается | `sudo apt install fakeroot` |
-| Тестовое письмо: `535 Authentication failed` | у Gmail/Яндекса нужен пароль приложения; у Microsoft 365 включить SMTP AUTH для ящика |
-| Тестовое письмо: `550 5.7.30 Basic authentication is not supported` | Microsoft 365 отключил вход по паролю — включить его в тенанте или перейти на webhook |
-| Тестовое письмо: `PKIX path building failed` | у сервера недействительный сертификат — использовать правильное имя хоста |
-| «Вы подключены с нового IP-адреса» при запуске | сработала привязка к IP — войти паролем; отключается в `Настройки → Безопасность` |
-| «Я не робот» пишет `hostname-mismatch` | в панели Cloudflare у виджета не добавлен hostname `127.0.0.1` |
-| «Я не робот»: `invalid-input-secret` | неверный Secret key; скопировать заново из панели Cloudflare |
-| «Я не робот»: «Cloudflare недоступен» | нет интернета или его блокирует прокси/фаервол: нужен доступ к `challenges.cloudflare.com` |
-| Иконка в трее не видна (Ubuntu/GNOME) | установить расширение «AppIndicator and KStatusNotifierItem Support»; без него всё работает, просто без трея |
+| „Stundenzettel läuft bereits“ | das Programm ist in einem anderen Fenster geöffnet oder hängt im Tray — dort schließen |
+| „Datei wurde außerhalb des Programms verändert“ | den Ordner aus der Sicherung wiederherstellen; die beschädigte Datei liegt daneben mit der Endung `.tampered-…` |
+| `jpackage` meckert über WiX | WiX **3.14** installieren, Terminal neu starten, `candle -?` prüfen |
+| `.deb` lässt sich nicht bauen | `sudo apt install fakeroot` |
+| Test-E-Mail: `535 Authentication failed` | bei Gmail/Yandex wird ein App-Passwort benötigt; bei Microsoft 365 SMTP AUTH für das Postfach aktivieren |
+| Test-E-Mail: `550 5.7.30 Basic authentication is not supported` | Microsoft 365 hat die Passwortanmeldung abgeschaltet — im Tenant aktivieren oder auf Webhook umstellen |
+| Test-E-Mail: `PKIX path building failed` | das Zertifikat des Servers ist ungültig — den richtigen Hostnamen verwenden |
+| „Sie sind von einer neuen IP-Adresse verbunden“ beim Start | die IP-Bindung hat gegriffen — mit Passwort anmelden; abschaltbar unter `Einstellungen → Sicherheit` |
+| „Ich bin kein Roboter“ meldet `hostname-mismatch` | im Cloudflare-Panel ist beim Widget der Hostname `127.0.0.1` nicht eingetragen |
+| „Ich bin kein Roboter“: `invalid-input-secret` | falscher Secret Key; im Cloudflare-Panel neu kopieren |
+| „Ich bin kein Roboter“: „Cloudflare nicht erreichbar“ | kein Internet oder Proxy/Firewall blockiert: Zugriff auf `challenges.cloudflare.com` erforderlich |
+| Tray-Symbol nicht sichtbar (Ubuntu/GNOME) | die Erweiterung „AppIndicator and KStatusNotifierItem Support“ installieren; ohne sie funktioniert alles, nur eben ohne Tray |
 
 ---
 
-## 14. Структура кода
+## 14. Code-Struktur
 
 ```
 dev.yooproject
-├── Main, Logs                 запуск, журналирование
-├── i18n                       языки, форматы дат
-├── model                      неизменяемые records: записи, дни, договор, пользователь, журнал,
-│                              проект с бюджетом, сессия, настройки безопасности, очистка текста (Text)
-├── security                   PBKDF2, AES-GCM, политика паролей, ключ установки,
-│                              Turnstile (локальная страница + siteverify), определение IP/устройства
-├── storage                    зашифрованное хранилище, атомарная запись, блокировка экземпляра
-├── service                    табель (отмена, блокировки, журнал), часы, правила ArbZG, праздники, вход,
-│                              сессии и «оставаться в системе», расчёт бюджетов проектов
-├── export                     CSV, подписанные отчёты, проверка подписи
-├── delivery                   SMTP-клиент (SSL/STARTTLS), webhook
-└── ui                         Fluent-интерфейс: тема, анимации, свои элементы, окна и страницы
+├── Main, Logs                 Start, Protokollierung
+├── i18n                       Sprachen, Datumsformate
+├── model                      unveränderliche Records: Einträge, Tage, Vertrag, Benutzer, Protokoll,
+│                              Projekt mit Budget, Sitzung, Sicherheitseinstellungen, Textbereinigung (Text)
+├── security                   PBKDF2, AES-GCM, Passwortrichtlinie, Installationsschlüssel,
+│                              Turnstile (lokale Seite + siteverify), IP-/Geräteerkennung
+├── storage                    verschlüsselter Speicher, atomares Schreiben, Instanzsperre
+├── service                    Stundenzettel (Rückgängig, Sperren, Protokoll), Uhr, ArbZG-Regeln, Feiertage, Anmeldung,
+│                              Sitzungen und „Angemeldet bleiben“, Berechnung der Projektbudgets
+├── export                     CSV, signierte Berichte, Signaturprüfung
+├── delivery                   SMTP-Client (SSL/STARTTLS), Webhook
+└── ui                         Fluent-Oberfläche: Theme, Animationen, eigene Elemente, Fenster und Seiten
 ```
 
-## Автоматический поиск JDK
+## Automatische JDK-Suche
 
-`run.cmd`, `build.cmd`, `run.sh` и `build.sh` сами ищут JDK 22 на компьютере (JAVA_HOME, PATH, `~/.jdks`, Program Files, реестр, затем глубокий поиск по дискам). Если подходящего JDK нет, на Windows скрипт скачает Temurin 22 в `%LOCALAPPDATA%\Stundenzettel-jdk`. WiX тоже ищется автоматически.
+`run.cmd`, `build.cmd`, `run.sh` und `build.sh` suchen JDK 22 selbstständig auf dem Rechner (JAVA_HOME, PATH, `~/.jdks`, Program Files, Registry, danach eine tiefe Suche über die Laufwerke). Ist kein passendes JDK vorhanden, lädt das Skript unter Windows Temurin 22 nach `%LOCALAPPDATA%\Stundenzettel-jdk` herunter. WiX wird ebenfalls automatisch gesucht.
 
-В IntelliJ IDEA: `File → Project Structure → Project → SDK` — выберите найденный JDK 22 (или `Add SDK → Download JDK`).
-
----
-
-## Новое в 2.1
-
-### Бюджеты проектов
-
-`Проекты и бюджет` (в меню слева, `Ctrl+2`). Для каждого проекта администратор задаёт (кнопка **Новый проект** / **Изменить проект**, также в `Структура`):
-
-| Поле | Смысл |
-|---|---|
-| Бюджет часов | сколько часов можно потратить на проект всего (0 — без лимита) |
-| Бюджет (сумма) + валюта | сколько денег выделено на проект |
-| Ставка в час | во сколько обходится час; из неё считается стоимость и «на сколько часов хватит бюджета» |
-| Срок сдачи | для прогноза «сколько будет потрачено к сроку» |
-| В архиве | проект больше не предлагается для новых записей, учтённое время сохраняется |
-
-Если заданы и часы, и деньги, действует **более строгий** лимит. Время считается по всем сотрудникам (включая идущий таймер). Переименование не теряет уже записанное время — старое название запоминается.
-
-Страница показывает: сколько учтено часов, стоимость, общий бюджет и остаток; список проектов с полосами (зелёная < 80 %, жёлтая 80–100 %, красная > 100 %); по выбранному проекту — темп за 30 дней, дату, когда закончится бюджет, прогноз к сроку, часы по месяцам и по сотрудникам. **Экспорт бюджетов** — CSV для Excel. Сотрудники видят только свои проекты и только часы, без денег.
-
-При начале работы над проектом, где израсходовано ≥ 80 % бюджета, появляется предупреждение; в меню рядом с «Проекты и бюджет» — счётчик проблемных проектов.
-
-### Вход без повторного ввода пароля и привязка к IP
-
-На экране входа — галочка **«Оставаться в системе (30 дн., по этому IP)»**. Закрытие программы больше не выкидывает из сессии: при следующем запуске вход выполняется автоматически. Кнопка «Выйти» завершает сессию явно.
-
-`Настройки → Безопасность`:
-
-- **Оставаться в системе: N дней** (0 — функция выключена). Срок продлевается при каждом запуске.
-- **Привязать к IP-адресу.** Сохранённый вход работает только в той же сети: совпадает хотя бы один локальный IP (LAN/Wi-Fi) или внешний IP. Иначе программа просит пароль и объясняет почему.
-- **Определять внешний IP** — один запрос к `https://www.cloudflare.com/cdn-cgi/trace` при входе (по умолчанию выключено; без него используются локальные адреса).
-- **Хранить историю входов N дней.**
-
-### История входов
-
-`История входов` (`Ctrl+6` у администратора, `Ctrl+3` у сотрудника): каждый вход — время, способ (пароль / автоматически / регистрация), устройство и ОС, внешний и локальный IP, когда закончилась и почему (выход, программа закрыта, истёк срок, новый IP, сменён пароль, завершена вручную). Неудачные попытки входа тоже записываются. Любую открытую сессию можно **завершить** — на том устройстве снова потребуется пароль. Администратор видит всех и может завершить все сессии сотрудника (также кнопка **Входы** в `Команда`).
-
-### Cloudflare Turnstile («Я не робот») при регистрации
-
-1. [dash.cloudflare.com](https://dash.cloudflare.com/) → **Turnstile** → **Add widget**. Режим — *Managed*. В **Hostnames** добавить `127.0.0.1` (страница проверки открывается локально в браузере).
-2. Скопировать **Site key** и **Secret key** в `Настройки → Безопасность → Защита от ботов`, включить **Использовать Turnstile**, нажать **Проверить сейчас**.
-3. Для пробы без аккаунта Cloudflare есть кнопка **Вставить тестовые ключи** (официальные dummy-ключи Cloudflare, всегда проходят).
-
-Как это работает: программа поднимает веб-сервер только на `127.0.0.1` со случайным портом и случайным путём, открывает страницу с виджетом в браузере по умолчанию, получает токен и проверяет его на `challenges.cloudflare.com/turnstile/v0/siteverify` с секретным ключом (плюс проверка `action` и `hostname`). Пропуск одноразовый и действует 5 минут. Сервер принимает только запросы с правильным `Host`, отдаёт строгий CSP и выключается через 10 минут. Для первой (администраторской) учётной записи проверка не нужна.
-
-Если самостоятельная регистрация не нужна вовсе — выключите **Разрешить самостоятельную регистрацию**: тогда кнопка «Новый аккаунт» пропадает, учётные записи создаёт администратор.
-
-### Меню
-
-- Разделы сгруппированы («Работа», «Управление», «Аккаунт»), у пунктов — подсказки клавиш, у «Учёт времени» — идущее время, у «Проекты и бюджет» — число проблемных проектов.
-- **Поиск и команды** (`Ctrl+Shift+P` или поле «Поиск…» вверху): начните печатать — «экспорт», «пауза», «новый проект», «безопасность»… и Enter.
-- Мини-таймер внизу меню: статус, время и кнопка пауза/продолжить.
-- Меню профиля (клик по имени): аккаунт, смена пароля, история входов, горячие клавиши, выход.
-- **Компактный режим** — только иконки (`Ctrl+B` или кнопка рядом с логотипом), запоминается.
-- Полное управление с клавиатуры: стрелки, Home/End, Enter, видимая рамка фокуса.
-
-### Сборка
-
-Добавлен модуль `jdk.httpserver` в урезанную среду выполнения (нужен для Turnstile) — уже прописан в `build.sh` и `build.ps1`. Формат данных обратно совместим: данные 2.0 открываются без миграции.
+In IntelliJ IDEA: `File → Project Structure → Project → SDK` — wählen Sie das gefundene JDK 22 (oder `Add SDK → Download JDK`).
 
 ---
 
-## Новое в 2.2: SQLite, тесты, Git
+## Neu in 2.1
 
-### Хранение в базе данных SQLite (JDBC)
+### Projektbudgets
 
-Данные теперь хранятся в одном файле `stundenzettel.db` в папке данных (драйвер `org.xerial:sqlite-jdbc` 3.54.1.0, подключение через стандартный JDBC).
+`Projekte und Budget` (im Menü links, `Strg+2`). Für jedes Projekt legt der Administrator fest (Schaltfläche **Neues Projekt** / **Projekt bearbeiten**, auch unter `Struktur`):
 
-| Таблица | Содержимое |
+| Feld | Bedeutung |
 |---|---|
-| `records` | текущая версия каждой записи: пользователи, организация, структура, сессии, табель каждого сотрудника |
-| `record_history` | 10 предыдущих версий каждой записи + записи, отложенные как повреждённые |
-| `meta` | дата создания схемы, дата переноса из файлов |
+| Stundenbudget | wie viele Stunden insgesamt für das Projekt aufgewendet werden dürfen (0 — kein Limit) |
+| Budget (Betrag) + Währung | wie viel Geld für das Projekt bereitsteht |
+| Stundensatz | was eine Stunde kostet; daraus werden die Kosten und „für wie viele Stunden das Budget reicht“ berechnet |
+| Abgabetermin | für die Prognose „wie viel bis zum Termin verbraucht sein wird“ |
+| Archiviert | das Projekt wird für neue Einträge nicht mehr angeboten, bereits erfasste Zeit bleibt erhalten |
 
-Почему записи хранятся зашифрованными, а не «в открытых столбцах»: файл базы можно открыть любым SQLite-редактором, и тогда часы, имена и сессии были бы видны и изменяемы. Поэтому в каждой строке — тот же зашифрованный блок, что раньше лежал в `.dat`-файле, а имя записи входит в проверку подлинности (строку нельзя «переставить» другому сотруднику). SQLite при этом даёт настоящие транзакции (WAL, `synchronous=FULL`), историю версий и один файл для резервной копии. Версия схемы хранится в `PRAGMA user_version` — для будущих изменений структуры.
+Sind sowohl Stunden als auch Geld festgelegt, gilt das **strengere** Limit. Die Zeit wird über alle Mitarbeiter summiert (einschließlich eines laufenden Timers). Eine Umbenennung lässt bereits erfasste Zeit nicht verloren gehen — der alte Name wird gemerkt.
 
-**Переход с 2.0/2.1 — автоматический.** При первом запуске все `*.dat` (и `*.bak`) переносятся в базу одной транзакцией, затем файлы перекладываются в папку `files-before-sqlite-<дата>` (не удаляются). Если что-то пошло не так, достаточно удалить `stundenzettel.db` и вернуть файлы из этой папки.
+Die Seite zeigt: erfasste Stunden, Kosten, Gesamtbudget und Rest; eine Projektliste mit Balken (grün < 80 %, gelb 80–100 %, rot > 100 %); für das gewählte Projekt — das Tempo der letzten 30 Tage, das Datum, an dem das Budget aufgebraucht ist, die Prognose zum Termin, Stunden nach Monaten und nach Mitarbeitern. **Budgets exportieren** — CSV für Excel. Mitarbeiter sehen nur ihre eigenen Projekte und nur Stunden, kein Geld.
 
-- Драйвер скачивается автоматически скриптами `run.*`, `build.*`, `test.*` (скрипт `deps.sh` / `deps.ps1`, в папку `lib/`, с проверкой SHA-1 из Maven Central). В IntelliJ/Maven он подключается через `pom.xml`.
-- Если драйвера нет, а базы ещё нет — программа работает по-старому с файлами. Если база уже есть, а драйвера нет — программа **отказывается** запускаться с понятным сообщением (иначе показала бы устаревшие файлы).
-- Принудительно файлы: `-Dstundenzettel.storage=files` (только пока базы нет).
-- В `Настройки → О программе` видно, какое хранилище используется.
+Beim Beginn der Arbeit an einem Projekt, dessen Budget zu ≥ 80 % verbraucht ist, erscheint eine Warnung; im Menü neben „Projekte und Budget“ steht ein Zähler der problematischen Projekte.
 
-### JUnit-тесты
+### Anmeldung ohne erneute Passworteingabe und IP-Bindung
 
-`src/test/java` — 174 теста на JUnit Jupiter (JUnit 6.1.3):
+Auf dem Anmeldebildschirm gibt es das Häkchen **„Angemeldet bleiben (30 Tage, an dieser IP)“**. Das Schließen des Programms beendet die Sitzung nicht mehr: Beim nächsten Start erfolgt die Anmeldung automatisch. Die Schaltfläche „Abmelden“ beendet die Sitzung ausdrücklich.
 
-| Класс | Что проверяется |
+`Einstellungen → Sicherheit`:
+
+- **Angemeldet bleiben: N Tage** (0 — Funktion ausgeschaltet). Die Frist verlängert sich bei jedem Start.
+- **An IP-Adresse binden.** Die gespeicherte Anmeldung funktioniert nur im selben Netzwerk: Mindestens eine lokale IP (LAN/WLAN) oder die externe IP stimmt überein. Andernfalls verlangt das Programm das Passwort und erklärt, warum.
+- **Externe IP ermitteln** — eine Anfrage an `https://www.cloudflare.com/cdn-cgi/trace` bei der Anmeldung (standardmäßig aus; ohne sie werden die lokalen Adressen verwendet).
+- **Anmeldeverlauf N Tage aufbewahren.**
+
+### Anmeldeverlauf
+
+`Anmeldeverlauf` (`Strg+6` beim Administrator, `Strg+3` beim Mitarbeiter): jede Anmeldung — Zeit, Verfahren (Passwort / automatisch / Registrierung), Gerät und Betriebssystem, externe und lokale IP, wann und warum sie endete (Abmeldung, Programm geschlossen, Frist abgelaufen, neue IP, Passwort geändert, manuell beendet). Auch fehlgeschlagene Anmeldeversuche werden festgehalten. Jede offene Sitzung lässt sich **beenden** — auf diesem Gerät wird dann wieder das Passwort verlangt. Der Administrator sieht alle und kann alle Sitzungen eines Mitarbeiters beenden (auch über die Schaltfläche **Anmeldungen** unter `Team`).
+
+### Cloudflare Turnstile („Ich bin kein Roboter“) bei der Registrierung
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com/) → **Turnstile** → **Add widget**. Modus — *Managed*. Unter **Hostnames** `127.0.0.1` eintragen (die Prüfseite wird lokal im Browser geöffnet).
+2. **Site key** und **Secret key** nach `Einstellungen → Sicherheit → Bot-Schutz` kopieren, **Turnstile verwenden** einschalten, **Jetzt prüfen** klicken.
+3. Zum Ausprobieren ohne Cloudflare-Konto gibt es die Schaltfläche **Testschlüssel einfügen** (offizielle Dummy-Schlüssel von Cloudflare, sie bestehen immer).
+
+So funktioniert es: Das Programm startet einen Webserver ausschließlich auf `127.0.0.1` mit zufälligem Port und zufälligem Pfad, öffnet die Seite mit dem Widget im Standardbrowser, erhält ein Token und prüft es bei `challenges.cloudflare.com/turnstile/v0/siteverify` mit dem geheimen Schlüssel (zusätzlich werden `action` und `hostname` geprüft). Der Durchlass ist einmalig und 5 Minuten gültig. Der Server akzeptiert nur Anfragen mit dem richtigen `Host`, liefert eine strenge CSP und schaltet sich nach 10 Minuten ab. Für das erste (Administrator-)Konto ist die Prüfung nicht nötig.
+
+Wird die Selbstregistrierung gar nicht gebraucht, schalten Sie **Selbstregistrierung erlauben** aus: Dann verschwindet die Schaltfläche „Neues Konto“, und Konten legt der Administrator an.
+
+### Menü
+
+- Die Bereiche sind gruppiert („Arbeit“, „Verwaltung“, „Konto“), die Einträge zeigen Tastenkürzel, bei „Zeiterfassung“ die laufende Zeit, bei „Projekte und Budget“ die Zahl problematischer Projekte.
+- **Suche und Befehle** (`Strg+Umschalt+P` oder das Feld „Suchen…“ oben): einfach lostippen — „Export“, „Pause“, „neues Projekt“, „Sicherheit“… und Enter.
+- Mini-Timer unten im Menü: Status, Zeit und Schaltfläche Pause/Fortsetzen.
+- Profilmenü (Klick auf den Namen): Konto, Passwort ändern, Anmeldeverlauf, Tastenkürzel, Abmelden.
+- **Kompaktmodus** — nur Symbole (`Strg+B` oder die Schaltfläche neben dem Logo), wird gespeichert.
+- Vollständige Bedienung per Tastatur: Pfeiltasten, Pos1/Ende, Enter, sichtbarer Fokusrahmen.
+
+### Build
+
+Das Modul `jdk.httpserver` wurde zur verkleinerten Laufzeitumgebung hinzugefügt (für Turnstile erforderlich) — in `build.sh` und `build.ps1` bereits eingetragen. Das Datenformat ist abwärtskompatibel: Daten aus 2.0 lassen sich ohne Migration öffnen.
+
+---
+
+## Neu in 2.2: SQLite, Tests, Git
+
+### Speicherung in der SQLite-Datenbank (JDBC)
+
+Die Daten liegen jetzt in einer einzigen Datei `stundenzettel.db` im Datenordner (Treiber `org.xerial:sqlite-jdbc` 3.54.1.0, Anbindung über Standard-JDBC).
+
+| Tabelle | Inhalt |
 |---|---|
-| `TimeEntryTest` | длительность, паузы, ночные смены через полночь, отбрасывание секунд, ошибки ввода |
-| `WorkDayTest`, `DurationsTest`, `ContractTest` | суммы за день, форматы `8:30` / `−1:30` / `7,50`, дневная норма (38,5 ч → 7:42, 20 ч на 3 дня → 6:40) |
-| `WorkTimeRulesTest` | § 4 ArbZG: границы 6:00 / 6:01 / 9:00 / 9:01, промежутки ≥ 15 мин как перерыв, пересечения, лимит 10 ч |
-| `TimesheetBalanceTest` | норма за декабрь 2026 (176 ч), переработка, отпуск, больничный, отгул (Gleittag), работа в выходной/праздник, Teilzeit, Бавария vs NRW, блокировка сданного месяца, отмена/повтор |
-| `TimeClockTest` | автоперерыв 30/45 мин, своя пауза, дополнение короткой паузы, обрезка по 10 ч, автостоп, бездействие, забытый уход (23:59) |
-| `HolidayCalendarTest` | Пасха (2024–2285), праздники NRW 2026, федеральные праздники во всех 16 землях, региональные (6.1, 8.3, 31.10), Buß- und Bettag |
-| `ProjectBudgetsTest` | сумма по людям + идущий таймер, светофор 80 %/100 %, деньги → часы, округление, переименование, прогноз, разбор сумм |
-| `SessionServiceTest` | «оставаться в системе», привязка к IP, внешний IP, срок 30 дней со скользящим продлением, сброс пароля, неудачные попытки |
-| `PasswordAndTextTest` | правила паролей, PBKDF2, очистка текста |
-| `StorageTest` | файлы и SQLite: запись/чтение, восстановление из предыдущей версии, защита от перестановки записей, 10 версий, перенос из файлов, защита от path traversal и SQL-инъекции в имени |
+| `records` | aktuelle Version jedes Datensatzes: Benutzer, Organisation, Struktur, Sitzungen, Stundenzettel jedes Mitarbeiters |
+| `record_history` | 10 vorherige Versionen jedes Datensatzes + als beschädigt beiseitegelegte Datensätze |
+| `meta` | Datum der Schemaerstellung, Datum der Übernahme aus den Dateien |
 
-Запуск:
+Warum die Datensätze verschlüsselt und nicht in „offenen Spalten“ gespeichert werden: Die Datenbankdatei lässt sich mit jedem SQLite-Editor öffnen, und dann wären Stunden, Namen und Sitzungen sichtbar und veränderbar. Deshalb steht in jeder Zeile derselbe verschlüsselte Block, der früher in der `.dat`-Datei lag, und der Name des Datensatzes fließt in die Echtheitsprüfung ein (eine Zeile lässt sich nicht einem anderen Mitarbeiter „umhängen“). SQLite liefert dabei echte Transaktionen (WAL, `synchronous=FULL`), eine Versionshistorie und eine einzige Datei für die Sicherung. Die Schemaversion steht in `PRAGMA user_version` — für künftige Strukturänderungen.
+
+**Der Umstieg von 2.0/2.1 erfolgt automatisch.** Beim ersten Start werden alle `*.dat` (und `*.bak`) in einer Transaktion in die Datenbank übernommen, danach werden die Dateien in den Ordner `files-before-sqlite-<Datum>` verschoben (nicht gelöscht). Geht etwas schief, genügt es, `stundenzettel.db` zu löschen und die Dateien aus diesem Ordner zurückzulegen.
+
+- Der Treiber wird von den Skripten `run.*`, `build.*`, `test.*` automatisch heruntergeladen (Skript `deps.sh` / `deps.ps1`, in den Ordner `lib/`, mit SHA-1-Prüfung gegen Maven Central). In IntelliJ/Maven wird er über die `pom.xml` eingebunden.
+- Fehlt der Treiber und gibt es noch keine Datenbank, arbeitet das Programm wie früher mit Dateien. Gibt es die Datenbank bereits, aber keinen Treiber, **weigert** sich das Programm mit einer verständlichen Meldung zu starten (sonst würde es veraltete Dateien anzeigen).
+- Dateien erzwingen: `-Dstundenzettel.storage=files` (nur solange es keine Datenbank gibt).
+- Unter `Einstellungen → Über das Programm` sehen Sie, welcher Speicher verwendet wird.
+
+### JUnit-Tests
+
+`src/test/java` — 174 Tests mit JUnit Jupiter (JUnit 6.1.3):
+
+| Klasse | Was geprüft wird |
+|---|---|
+| `TimeEntryTest` | Dauer, Pausen, Nachtschichten über Mitternacht, Abschneiden der Sekunden, Eingabefehler |
+| `WorkDayTest`, `DurationsTest`, `ContractTest` | Tagessummen, Formate `8:30` / `−1:30` / `7,50`, Tagessoll (38,5 Std. → 7:42, 20 Std. auf 3 Tage → 6:40) |
+| `WorkTimeRulesTest` | § 4 ArbZG: Grenzen 6:00 / 6:01 / 9:00 / 9:01, Lücken ≥ 15 Min. als Pause, Überschneidungen, 10-Std.-Limit |
+| `TimesheetBalanceTest` | Soll im Dezember 2026 (176 Std.), Überstunden, Urlaub, Krankheit, Gleittag, Arbeit am Wochenende/Feiertag, Teilzeit, Bayern vs. NRW, Sperre eines abgegebenen Monats, Rückgängig/Wiederholen |
+| `TimeClockTest` | Autopause 30/45 Min., eigene Pause, Auffüllen einer kurzen Pause, Kappung bei 10 Std., Autostopp, Inaktivität, vergessenes Ausstempeln (23:59) |
+| `HolidayCalendarTest` | Ostern (2024–2285), Feiertage NRW 2026, bundesweite Feiertage in allen 16 Ländern, regionale (6.1., 8.3., 31.10.), Buß- und Bettag |
+| `ProjectBudgetsTest` | Summe über Personen + laufender Timer, Ampel 80 %/100 %, Geld → Stunden, Rundung, Umbenennung, Prognose, Betragsauswertung |
+| `SessionServiceTest` | „Angemeldet bleiben“, IP-Bindung, externe IP, 30-Tage-Frist mit gleitender Verlängerung, Passwort-Reset, Fehlversuche |
+| `PasswordAndTextTest` | Passwortregeln, PBKDF2, Textbereinigung |
+| `StorageTest` | Dateien und SQLite: Schreiben/Lesen, Wiederherstellung aus der vorherigen Version, Schutz vor Vertauschen von Datensätzen, 10 Versionen, Übernahme aus Dateien, Schutz vor Path Traversal und SQL-Injection im Namen |
+
+Start:
 
 ```bash
-mvn test          # через Maven (IntelliJ: правый клик по src/test/java → Run 'All Tests')
-./test.sh         # без Maven: скачает JUnit и драйвер, соберёт и запустит (Windows: test.cmd)
+mvn test          # über Maven (IntelliJ: Rechtsklick auf src/test/java → Run 'All Tests')
+./test.sh         # ohne Maven: lädt JUnit und Treiber herunter, baut und startet (Windows: test.cmd)
 ```
 
-Тесты SQLite автоматически пропускаются, если драйвера нет на classpath.
+Die SQLite-Tests werden automatisch übersprungen, wenn der Treiber nicht im Classpath liegt.
 
-### Git и GitHub
+### Git und GitHub
 
-Проект ведётся в Git (ветка `main`), история:
+Das Projekt wird in Git geführt (Branch `main`), Verlauf:
 
 ```
 2.0  initial import
@@ -413,55 +413,65 @@ mvn test          # через Maven (IntelliJ: правый клик по src/t
 2.2  docs
 ```
 
-Публикация на GitHub (нужен [GitHub CLI](https://cli.github.com/)):
+Veröffentlichung auf GitHub (erfordert die [GitHub CLI](https://cli.github.com/)):
 
 ```bash
 gh auth login
 gh repo create Stundenzettel --private --source . --remote origin --push
 ```
 
-Или без `gh`: создать пустой репозиторий на github.com (без README), затем
+Oder ohne `gh`: auf github.com ein leeres Repository anlegen (ohne README), dann
 
 ```bash
-git remote add origin https://github.com/<логин>/Stundenzettel.git
+git remote add origin https://github.com/<Benutzername>/Stundenzettel.git
 git push -u origin main
 ```
 
-`lib/`, `build/`, `dist/`, `target/`, базы `*.db` и журналы в репозиторий не попадают (`.gitignore`). Ключ `key.bin` и данные хранятся вне папки проекта, но на всякий случай **никогда не добавляйте папку данных в репозиторий**.
+`lib/`, `build/`, `dist/`, `target/`, die Datenbanken `*.db` und Protokolle gelangen nicht ins Repository (`.gitignore`). Der Schlüssel `key.bin` und die Daten liegen außerhalb des Projektordners, aber sicherheitshalber gilt: **Nehmen Sie den Datenordner niemals in das Repository auf.**
 
 ---
 
-## Новое в 2.3: вход, выход, блокировка, сборка .exe
+## Neu in 2.3: Anmeldung, Abmeldung, Sperre, .exe-Build
 
-**Вход**
-- «Продолжить как» — кнопки с людьми, которые уже входили на этом компьютере (правый клик — убрать из списка).
-- Предупреждение «Включён Caps Lock» у поля пароля.
-- После 5 неверных попыток — обратный отсчёт до следующей попытки, кнопка «Войти» неактивна.
-- «Забыли пароль?» — объясняет, как получить одноразовый пароль у администратора.
+**Anmeldung**
+- „Weiter als“ — Schaltflächen mit den Personen, die sich schon auf diesem Rechner angemeldet haben (Rechtsklick — aus der Liste entfernen).
+- Warnung „Feststelltaste ist aktiv“ beim Passwortfeld.
+- Nach 5 falschen Versuchen — Countdown bis zum nächsten Versuch, die Schaltfläche „Anmelden“ ist inaktiv.
+- „Passwort vergessen?“ — erklärt, wie man beim Administrator ein Einmalpasswort bekommt.
 
-**Блокировка** (`Ctrl+L`, пункт «Заблокировать» в меню и в меню профиля)
-- Табель скрывается, таймер продолжает идти; разблокировка — паролем. Неверные попытки идут в историю входов и в общую блокировку.
-- Автоблокировка после N минут без клавиатуры и мыши: `Настройки → Безопасность` (по умолчанию 15, 0 — выключено). Во время блокировки бездействие таймера по-прежнему распознаётся, а вопрос «засчитать как перерыв?» появится после разблокировки.
+**Sperre** (`Strg+L`, Eintrag „Sperren“ im Menü und im Profilmenü)
+- Der Stundenzettel wird verborgen, der Timer läuft weiter; entsperrt wird mit dem Passwort. Falsche Versuche gehen in den Anmeldeverlauf und in die gemeinsame Sperre ein.
+- Automatische Sperre nach N Minuten ohne Tastatur und Maus: `Einstellungen → Sicherheit` (standardmäßig 15, 0 — aus). Während der Sperre wird die Inaktivität des Timers weiterhin erkannt, die Frage „Als Pause zählen?“ erscheint nach dem Entsperren.
 
-**Выход**
-- Если таймер идёт: «Остановить таймер и выйти» / «Выйти, таймер продолжит идти» / «Отмена».
-- «Сменить пользователя» в меню профиля и в поиске команд.
-- После выхода экран входа подтверждает, что сохранённый вход на этом компьютере удалён.
+**Abmeldung**
+- Läuft der Timer: „Timer stoppen und abmelden“ / „Abmelden, Timer läuft weiter“ / „Abbrechen“.
+- „Benutzer wechseln“ im Profilmenü und in der Befehlssuche.
+- Nach dem Abmelden bestätigt der Anmeldebildschirm, dass die gespeicherte Anmeldung auf diesem Rechner gelöscht wurde.
 
-### Готовый Stundenzettel.exe
+### Fertige Stundenzettel.exe
 
-`build.cmd` создаёт в `dist\Stundenzettel\` **портативную версию**: `Stundenzettel.exe` со встроенной Java — на целевом компьютере ничего устанавливать не нужно, папку можно скопировать целиком. С WiX 3.14 дополнительно создаются установщики `.exe`/`.msi`.
+`build.cmd` erzeugt in `dist\Stundenzettel\` eine **portable Version**: `Stundenzettel.exe` mit eingebettetem Java — auf dem Zielrechner muss nichts installiert werden, der Ordner lässt sich komplett kopieren. Mit WiX 3.14 entstehen zusätzlich die Installer `.exe`/`.msi`.
 
-Автоматически на GitHub: `.github/workflows/build.yml` при каждом push запускает тесты (Linux) и собирает Windows-версию; ZIP с `Stundenzettel.exe` — во вкладке **Actions → Build → Artifacts**.
+Automatisch auf GitHub: `.github/workflows/build.yml` startet bei jedem Push die Tests (Linux) und baut die Windows-Version; das ZIP mit `Stundenzettel.exe` finden Sie im Tab **Actions → Build → Artifacts**.
 
 
 ---
 
-## Новое в 2.4: заявки на отпуск и UML
+## Neu in 2.4: Urlaubsanträge und UML
 
-**Заявки на отпуск.** Сотрудник выделяет дни в календаре → «Отпуск». Дни становятся **серыми — «Отпуск (ожидает)»** и пока считаются обычными рабочими днями (норма не уменьшается). У администратора в меню появляется пункт **«Заявки на отпуск»** со счётчиком: имя, период, число рабочих дней, остаток отпуска за год до и после одобрения.
-- **Одобрить** → дни становятся настоящим отпуском (зелёные), норма уменьшается.
-- **Отклонить** (с причиной) → обычные рабочие дни, причина записывается в заметку дня.
-- При следующем входе сотрудник получает уведомление о решении. Все изменения попадают в журнал изменений сотрудника. Администраторы ставят себе отпуск сразу, без заявки.
+**Urlaubsanträge.** Der Mitarbeiter markiert Tage im Kalender → „Urlaub“. Die Tage werden **grau — „Urlaub (ausstehend)“** und zählen vorerst wie normale Arbeitstage (das Soll sinkt nicht). Beim Administrator erscheint im Menü der Eintrag **„Urlaubsanträge“** mit Zähler: Name, Zeitraum, Zahl der Arbeitstage, Resturlaub des Jahres vor und nach der Genehmigung.
+- **Genehmigen** → die Tage werden zu echtem Urlaub (grün), das Soll sinkt.
+- **Ablehnen** (mit Begründung) → normale Arbeitstage, die Begründung wird in der Tagesnotiz festgehalten.
+- Bei der nächsten Anmeldung erhält der Mitarbeiter eine Benachrichtigung über die Entscheidung. Alle Änderungen landen im Änderungsprotokoll des Mitarbeiters. Administratoren tragen sich Urlaub sofort ein, ohne Antrag.
 
-**UML** — `docs/UML.md` (пакеты, модель, сервисы/хранилище, интерфейс, сценарий заявки на отпуск); исходники Mermaid и готовые SVG — в `docs/uml/`. Диаграммы построены по исходному коду.
+**UML** — `docs/UML.md` (Pakete, Modell, Services/Speicher, Oberfläche, Szenario Urlaubsantrag); Mermaid-Quellen und fertige SVGs liegen in `docs/uml/`. Die Diagramme wurden aus dem Quellcode erzeugt.
+
+
+---
+
+## Neu in 2.5: Demo-Modus und Screenshots
+
+- **Demo-Modus:** `run.cmd demo` (Windows) bzw. `./run.sh demo` (Linux/macOS) legt in `build/demo-data` ein Beispielteam an — 4 Personen, 4 Projekte mit Budgets, rund 75 Tage Zeiten, ein offener Urlaubsantrag. Anmeldung: `anna@demo.de` / `Demo-Zugang-2026` (Administrator; ebenso `max@`, `lena@`, `tom@demo.de`). Die echten Daten bleiben unberührt; zum Zurücksetzen den Ordner `build/demo-data` löschen. Technisch: `-Dstundenzettel.demo=true` (+ `-Dstundenzettel.home=…`), Code in `dev.yooproject.demo.DemoData`.
+- **Screenshots** in `docs/screenshots/` (aus dem Demo-Modus erzeugt) und im README.
+- `run.cmd` / `run.sh` starten jetzt mit `-Dfile.encoding=UTF-8`.
+- README gekürzt, neue Kurzanleitung [run.md](run.md).

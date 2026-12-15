@@ -44,6 +44,14 @@ public final class Main {
         System.setProperty("apple.awt.application.name", "Stundenzettel");
         System.setProperty("apple.awt.application.appearance", "system");
         var directory = AppPaths.dataDirectory();
+        if (Boolean.getBoolean("stundenzettel.demo")) {
+            try {
+                java.nio.file.Files.createDirectories(directory);
+                dev.yooproject.demo.DemoData.seed(directory);
+            } catch (Exception e) {
+                LOG.log(Level.WARNING, "Demo data could not be created", e);
+            }
+        }
         Logs.setup(directory);
         ErrorReporter.install();
         LOG.info(() -> "Starting, data directory " + directory + ", Java " + Runtime.version());

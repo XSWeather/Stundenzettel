@@ -1,40 +1,40 @@
-# UML: архитектура Stundenzettel
+# UML: Architektur von Stundenzettel
 
-Диаграммы сгенерированы из исходного кода (`docs/uml/*.mmd`, формат Mermaid — GitHub показывает их прямо в браузере, IntelliJ — с плагином Mermaid).
+Die Diagramme wurden aus dem Quellcode generiert (`docs/uml/*.mmd`, Mermaid-Format – GitHub zeigt sie direkt im Browser an, IntelliJ mit dem Mermaid-Plugin).
 
-**Обозначения:** `<|--` наследование, `<|..` реализация интерфейса, `*--` класс хранит объект в поле (композиция), `o--` хранит ссылку, `..>` использует (вызывает, создаёт, принимает как параметр).
+**Legende:** `<|--` Vererbung, `<|..` Implementierung einer Schnittstelle, `*--` Klasse hält ein Objekt in einem Feld (Komposition), `o--` hält eine Referenz, `..>` verwendet (ruft auf, erzeugt, nimmt als Parameter entgegen).
 
-## 1. Пакеты — кто от кого зависит
+## 1. Pakete – wer hängt von wem ab
 
-Зависимости идут сверху вниз: интерфейс → сервисы → хранилище → безопасность → модель. Модель ни от чего не зависит.
+Die Abhängigkeiten verlaufen von oben nach unten: Oberfläche → Services → Speicher → Sicherheit → Modell. Das Modell hängt von nichts ab.
 
 ```mermaid
 flowchart LR
   app["app<br/>Main"] --> ui
   app --> storage
   app --> service
-  ui["ui<br/>Swing: окна, страницы"] --> service
+  ui["ui<br/>Swing: Fenster, Seiten"] --> service
   ui --> storage
   ui --> export
   ui --> delivery
   ui --> security
   ui --> i18n
   delivery["delivery<br/>SMTP, Webhook"] --> export
-  export["export<br/>CSV, подписанный отчёт"] --> service
-  service["service<br/>табель, часы, вход, сессии,<br/>отпуска, бюджеты"] --> storage
+  export["export<br/>CSV, signierter Bericht"] --> service
+  service["service<br/>Stundenzettel, Zeiten, Anmeldung, Sitzungen,<br/>Urlaub, Budgets"] --> storage
   service --> security
   service --> model
-  storage["storage<br/>Vault, SQLite/файлы"] --> security
+  storage["storage<br/>Vault, SQLite/Dateien"] --> security
   storage --> model
   security["security<br/>AES-GCM, PBKDF2,<br/>Turnstile, IP"] --> model
-  model["model<br/>неизменяемые records"]
-  i18n["i18n<br/>4 языка"]
+  model["model<br/>unveränderliche Records"]
+  i18n["i18n<br/>4 Sprachen"]
   ui --> model
 ```
 
-## 2. Модель данных (`model`)
+## 2. Datenmodell (`model`)
 
-Неизменяемые `record`: изменение = новый объект (`withType`, `withPassword` …).
+Unveränderliche `record`s: Eine Änderung erzeugt ein neues Objekt (`withType`, `withPassword` …).
 
 ```mermaid
 classDiagram
@@ -281,9 +281,9 @@ classDiagram
   AuditEvent *-- AuditAction
 ```
 
-## 3. Сервисы, хранилище, безопасность
+## 3. Services, Speicher, Sicherheit
 
-`Timesheet` — сердце программы (дни, отмена, блокировка месяцев, журнал). `TimeClock` управляет табельными часами поверх него. Всё сохраняется через `Vault` (шифрование AES-256-GCM), а `Vault` пишет байты в `BlobStore`: `SqliteBlobStore` (база) или `FileBlobStore` (файлы).
+`Timesheet` ist das Herzstück des Programms (Tage, Rückgängig-Funktion, Sperrung von Monaten, Protokoll). `TimeClock` steuert die Stempeluhr auf dessen Basis. Alles wird über den `Vault` gespeichert (Verschlüsselung AES-256-GCM), und der `Vault` schreibt die Bytes in den `BlobStore`: `SqliteBlobStore` (Datenbank) oder `FileBlobStore` (Dateien).
 
 ```mermaid
 classDiagram
@@ -495,9 +495,9 @@ classDiagram
   Storage ..> SqliteBlobStore
 ```
 
-## 4. Интерфейс (`ui`)
+## 4. Benutzeroberfläche (`ui`)
 
-`Main` → `App` (вход/выход/перезапуск) → `LoginWindow` или `MainWindow`. `AppContext` держит общие сервисы, `Session` — данные вошедшего человека. Страницы наследуют `Page`.
+`Main` → `App` (Anmeldung/Abmeldung/Neustart) → `LoginWindow` oder `MainWindow`. `AppContext` hält die gemeinsamen Services, `Session` die Daten der angemeldeten Person. Die Seiten erben von `Page`.
 
 ```mermaid
 classDiagram
@@ -593,27 +593,27 @@ classDiagram
   MainWindow ..> SettingsDialog
 ```
 
-## Сценарий: заявка на отпуск
+## Szenario: Urlaubsantrag
 
 ```mermaid
 sequenceDiagram
-  actor M as Сотрудник
+  actor M as Mitarbeiter
   participant TP as TimesheetPage
   participant TS as Timesheet
   participant R as Repository
-  actor A as Администратор
+  actor A as Administrator
   participant LP as LeavePage
   participant LS as LeaveService
-  M->>TP: выделяет дни → «Отпуск»
+  M->>TP: markiert Tage → „Urlaub“
   TP->>TS: putAll(VACATION)
-  TS-->>TP: сохранено как VACATION_PENDING (серый)
-  TP->>R: AccountSaver сохраняет
-  A->>LP: «Заявки на отпуск» (счётчик в меню)
+  TS-->>TP: gespeichert als VACATION_PENDING (grau)
+  TP->>R: AccountSaver speichert
+  A->>LP: „Urlaubsanträge“ (Zähler im Menü)
   LP->>LS: pending()
-  LS->>R: loadAccount(все)
-  A->>LP: «Одобрить» / «Отклонить» + причина
+  LS->>R: loadAccount(alle)
+  A->>LP: „Genehmigen“ / „Ablehnen“ + Begründung
   LP->>LS: approve() / reject()
-  LS->>TS: putAll(VACATION или WORK + заметка) — с записью в журнал
+  LS->>TS: putAll(VACATION oder WORK + Notiz) – mit Eintrag im Protokoll
   LS->>R: saveAccount + leave.dat
-  M->>TP: следующий вход → уведомление о решении
+  M->>TP: nächste Anmeldung → Benachrichtigung über die Entscheidung
 ```

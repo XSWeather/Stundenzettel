@@ -2,20 +2,20 @@ flowchart LR
   app["app<br/>Main"] --> ui
   app --> storage
   app --> service
-  ui["ui<br/>Swing: окна, страницы"] --> service
+  ui["ui<br/>Swing: Fenster, Seiten"] --> service
   ui --> storage
   ui --> export
   ui --> delivery
   ui --> security
   ui --> i18n
   delivery["delivery<br/>SMTP, Webhook"] --> export
-  export["export<br/>CSV, подписанный отчёт"] --> service
-  service["service<br/>табель, часы, вход, сессии,<br/>отпуска, бюджеты"] --> storage
+  export["export<br/>CSV, signierter Bericht"] --> service
+  service["service<br/>Stundenzettel, Uhr, Anmeldung, Sitzungen,<br/>Urlaub, Budgets"] --> storage
   service --> security
   service --> model
-  storage["storage<br/>Vault, SQLite/файлы"] --> security
+  storage["storage<br/>Vault, SQLite/Dateien"] --> security
   storage --> model
   security["security<br/>AES-GCM, PBKDF2,<br/>Turnstile, IP"] --> model
-  model["model<br/>неизменяемые records"]
-  i18n["i18n<br/>4 языка"]
+  model["model<br/>unveränderliche Records"]
+  i18n["i18n<br/>4 Sprachen"]
   ui --> model
