@@ -413,14 +413,6 @@ mvn test          # через Maven (IntelliJ: правый клик по src/t
 2.2  docs
 ```
 
-Автор коммитов в архиве — служебный. Чтобы переписать их на себя (до первой публикации):
-
-```bash
-git config user.name  "Ваше Имя"
-git config user.email "you@example.com"
-git rebase --root --exec "git commit --amend --no-edit --reset-author"
-```
-
 Публикация на GitHub (нужен [GitHub CLI](https://cli.github.com/)):
 
 ```bash
